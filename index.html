@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="robots" content="noindex, nofollow">
+  <title>DSS Photo Repository</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">DSS Photo Repository</div>
+  </header>
+
+  <main class="container">
+    <section class="card category-card" id="categoryCard">
+      <div class="label">Kategori</div>
+      <h1 id="categoryName">Memuat…</h1>
+      <p class="hint" id="instruction">Ambil atau pilih foto, periksa pratinjau, lalu tekan <strong>Upload Foto</strong>.</p>
+    </section>
+
+    <section class="card error-card" id="errorCard" hidden>
+      <h2 id="errorTitle">Link tidak valid</h2>
+      <p id="errorText">Scan ulang QR Code resmi.</p>
+    </section>
+
+    <section id="uploader" hidden>
+      <div class="notice" id="restoredNotice" hidden></div>
+
+      <div class="pick-buttons">
+        <label class="btn btn-primary" id="cameraLabel">
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg> Ambil Foto
+        </label>
+        <label class="btn btn-secondary" id="galleryLabel">
+          <input type="file" id="galleryInput" accept="image/*,.heic,.heif" multiple hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg> Pilih dari Galeri
+        </label>
+      </div>
+
+      <div class="queue-header">
+        <span id="queueCount">Belum ada foto</span>
+        <button type="button" class="link-btn" id="clearBtn" hidden>Hapus semua</button>
+      </div>
+
+      <ul class="grid" id="grid" aria-live="polite"></ul>
+
+      <section class="card result-card" id="resultCard" hidden>
+        <div class="result-row">
+          <div><span class="num ok" id="okCount">0</span><span>berhasil</span></div>
+          <div><span class="num bad" id="failCount">0</span><span>gagal</span></div>
+        </div>
+        <div class="result-actions">
+          <button type="button" class="btn btn-secondary" id="retryBtn" hidden>Ulangi yang gagal</button>
+          <button type="button" class="btn btn-ghost" id="doneBtn" hidden>Selesai &amp; bersihkan</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="actionbar" id="actionbar" hidden>
+    <div class="progress" aria-hidden="true"><div class="progress-bar" id="overallBar"></div></div>
+    <div class="actionbar-row">
+      <span class="progress-text" id="progressText"></span>
+      <button type="button" class="btn btn-primary btn-upload" id="uploadBtn" disabled>Upload Foto</button>
+    </div>
+  </footer>
+
+  <div class="toasts" id="toasts" aria-live="assertive"></div>
+
+  <div class="modal" id="modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h3 id="modalTitle"></h3>
+      <p id="modalText"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="modalCancel">Batal</button>
+        <button type="button" class="btn btn-primary" id="modalOk">Ya</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

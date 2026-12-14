@@ -1,0 +1,23 @@
+/**
+ * Konfigurasi frontend DSS Photo Repository.
+ * TIDAK berisi rahasia. Access key dibawa oleh link QR (?key=...), bukan disimpan di repo.
+ */
+window.DSS_CONFIG = {
+  // URL Web App Apps Script (berakhiran /exec). Ganti setelah deploy backend.
+  API_URL: 'PASTE_APPS_SCRIPT_EXEC_URL_HERE',
+
+  // Whitelist kategori — harus sama dengan CATEGORIES di backend Config.gs.
+  CATEGORIES: ['DCS', 'Refilling', 'QA-QC Report', 'Logistic Report'],
+
+  // Batas ukuran per foto (MB) — samakan dengan MAX_FILE_MB di backend.
+  MAX_FILE_MB: 20,
+
+  // Jumlah upload bersamaan per perangkat.
+  CONCURRENCY: 3,
+
+  // Percobaan otomatis per foto sebelum ditandai gagal (untuk error sementara).
+  AUTO_RETRIES: 2,
+
+  // Batas waktu satu request upload (ms).
+  REQUEST_TIMEOUT_MS: 180000
+};
