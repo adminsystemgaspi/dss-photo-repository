@@ -23,12 +23,11 @@
   var MAX_BYTES = CFG.MAX_FILE_MB * 1024 * 1024;
   var MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp' };
   var ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp'];
-  var FATAL_CODES = ['INVALID_KEY', 'INVALID_CATEGORY'];
+  var FATAL_CODES = ['INVALID_CATEGORY'];
   var REPORT_AFTER_FAILED_RUNS = 2;
 
   var state = {
     category: null,
-    key: null,
     deviceId: null,
     items: [],
     running: false,
@@ -308,12 +307,11 @@
   }
 
   function ping() {
-    var url = CFG.API_URL + '?action=ping&category=' + encodeURIComponent(state.category) + '&key=' + encodeURIComponent(state.key);
+    var url = CFG.API_URL + '?action=ping&category=' + encodeURIComponent(state.category);
     fetch(url, { credentials: 'omit', redirect: 'follow' })
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (!res.categoryValid) showError('Kategori tidak valid', 'Kategori "' + state.category + '" tidak dikenali server.');
-        else if (!res.keyValid) showError('Akses ditolak', 'Kode akses pada link ini tidak berlaku lagi. Scan ulang QR Code terbaru.');
       })
       .catch(function () {
         toast('Server belum terjangkau. Periksa koneksi; foto tetap tersimpan di antrean.', 'bad');
@@ -343,7 +341,7 @@
       item.stage = 'Mengirim…';
       renderAll();
       var res = await postJson({
-        action: 'upload', key: state.key, category: state.category, uploadId: item.id,
+        action: 'upload', category: state.category, uploadId: item.id,
         deviceId: state.deviceId, fileName: item.name, mimeType: item.mime, size: item.size, data: data
       });
       data = null;
@@ -363,13 +361,13 @@
     item.failedRuns++;
     renderAll();
     if (last && FATAL_CODES.indexOf(last.code) >= 0) {
-      showError('Akses ditolak', last.message || 'Scan ulang QR Code resmi.');
+      showError('Kategori tidak valid', last.message || 'Scan ulang QR Code resmi.');
       return;
     }
     if (item.failedRuns >= REPORT_AFTER_FAILED_RUNS && !item.reported) {
       item.reported = true;
       postJson({
-        action: 'reportFailure', key: state.key, category: state.category, uploadId: item.id,
+        action: 'reportFailure', category: state.category, uploadId: item.id,
         deviceId: state.deviceId, fileName: item.name,
         attempts: item.failedRuns * (CFG.AUTO_RETRIES + 1), error: item.error
       });
@@ -439,18 +437,6 @@
     $('categoryName').textContent = category;
     document.title = category + ' · DSS Photo Repository';
 
-    // Access key dibawa link QR; disimpan di perangkat lalu dihapus dari address bar.
-    var urlKey = params.get('key');
-    if (urlKey) {
-      store.set('dss_key', urlKey);
-      params.delete('key');
-      history.replaceState(null, '', location.pathname + '?' + params.toString());
-    }
-    state.key = urlKey || store.get('dss_key');
-    if (!state.key) {
-      showError('Link tidak lengkap', 'Kode akses tidak ditemukan. Scan QR Code resmi dari admin.');
-      return;
-    }
     if (!CFG.API_URL || CFG.API_URL.indexOf('PASTE_') === 0) {
       showError('Belum dikonfigurasi', 'URL backend belum diisi di config.js. Hubungi admin.');
       return;

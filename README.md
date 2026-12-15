@@ -13,24 +13,25 @@ config.js    ⚙️  API_URL Apps Script + batas (tanpa rahasia)
 
 ## Satu aplikasi, empat link QR
 
-Kategori diambil dari parameter `category`; access key dari parameter `key` (dibuat oleh `setup()` di backend):
+Kategori diambil dari parameter `category`. Keempat link ini final dan langsung bisa dijadikan QR Code:
 
 ```
-https://adminsystemgaspi.github.io/dss-photo-repository/?category=DCS&key=KEY
-https://adminsystemgaspi.github.io/dss-photo-repository/?category=Refilling&key=KEY
-https://adminsystemgaspi.github.io/dss-photo-repository/?category=QA-QC%20Report&key=KEY
-https://adminsystemgaspi.github.io/dss-photo-repository/?category=Logistic%20Report&key=KEY
+https://adminsystemgaspi.github.io/dss-photo-repository/?category=DCS
+https://adminsystemgaspi.github.io/dss-photo-repository/?category=Refilling
+https://adminsystemgaspi.github.io/dss-photo-repository/?category=QA-QC%20Report
+https://adminsystemgaspi.github.io/dss-photo-repository/?category=Logistic%20Report
 ```
 
-Jalankan `showQrLinks()` di editor Apps Script untuk mendapatkan link lengkap. Setelah dibuka, key disimpan di
-perangkat dan dihapus dari address bar. Kategori divalidasi ulang di backend (whitelist); parameter URL bukan autentikasi.
+Kategori divalidasi ulang di backend (whitelist). V1 tidak memakai access key: siapa pun yang memegang link bisa
+upload, jadi bagikan link/QR hanya ke tim. Pelindung yang tetap aktif: whitelist kategori, validasi tipe & ukuran file,
+dan rate limit di backend.
 
 ## Deployment GitHub Pages
 
 1. Isi `API_URL` di `config.js` dengan Web App URL Apps Script (berakhiran `/exec`), commit ke `main`.
 2. Repo → **Settings → Pages** → Source: **Deploy from a branch**, Branch: **main** / **(root)** → Save.
 3. Tunggu ±1 menit, buka `https://adminsystemgaspi.github.io/dss-photo-repository/?category=DCS` — harus muncul
-   pesan "Link tidak lengkap" (normal tanpa key). Buka dengan link QR lengkap untuk upload.
+   halaman upload kategori DCS.
 
 ## Fitur
 
@@ -47,7 +48,7 @@ perangkat dan dihapus dari address bar. Kategori divalidasi ulang di backend (wh
 
 **Android (Chrome)** dan **iPhone (Safari)**, ulangi untuk keduanya:
 
-1. Scan QR (atau buka link) → nama kategori tampil besar, key hilang dari address bar.
+1. Scan QR (atau buka link) → nama kategori tampil besar.
 2. **Ambil Foto** → kamera belakang terbuka → ambil 2–3 foto (tekan tombol lagi untuk tiap foto).
 3. **Pilih dari Galeri** → pilih ±10 foto sekaligus → pratinjau muncul. Hapus satu foto dengan ×.
 4. **Upload** → status per foto berubah "Mengirim…" → "✓ Tersimpan".

@@ -1,6 +1,6 @@
 /**
  * Konfigurasi frontend DSS Photo Repository.
- * TIDAK berisi rahasia. Access key dibawa oleh link QR (?key=...), bukan disimpan di repo.
+ * TIDAK berisi rahasia. Kategori ditentukan oleh link QR (?category=...).
  */
 window.DSS_CONFIG = {
   // URL Web App Apps Script (berakhiran /exec). Ganti setelah deploy backend.
