@@ -4,7 +4,7 @@
  */
 window.DSS_CONFIG = {
   // URL Web App Apps Script (berakhiran /exec). Ganti setelah deploy backend.
-  API_URL: 'PASTE_APPS_SCRIPT_EXEC_URL_HERE',
+  API_URL: 'https://script.google.com/macros/s/AKfycbyBItZAL7_so6__ytpHE69B6HfzTGHMi40VF6JpvfFRcgUg_1Kdo_HCGjR3MZPNIDwedw/exec',
 
   // Whitelist kategori — harus sama dengan CATEGORIES di backend Config.gs.
   CATEGORIES: ['DCS', 'Refilling', 'QA-QC Report', 'Logistic Report'],
