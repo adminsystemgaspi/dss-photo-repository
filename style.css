@@ -56,6 +56,17 @@ body {
 
 .notice { background: var(--warn-bg); border-radius: var(--radius); padding: 12px var(--space); margin-bottom: var(--space); font-size: 14px; }
 
+.pic-card { padding: 12px var(--space); }
+.pic-card select {
+  display: block; width: 100%; margin-top: 6px; min-height: 48px; padding: 0 12px;
+  font: inherit; font-size: 16px; color: var(--text); background: #fff;
+  border: 1px solid var(--border); border-radius: 10px;
+}
+.pic-card select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pic-card .hint { margin-top: 6px; }
+.pic-card .hint:empty { display: none; }
+.pic-card.attention select { border-color: var(--bad); }
+
 .pick-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: var(--space); }
 
 .btn {

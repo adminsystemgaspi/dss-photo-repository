@@ -17,7 +17,7 @@
     <section class="card category-card" id="categoryCard">
       <div class="label">Kategori</div>
       <h1 id="categoryName">Memuat…</h1>
-      <p class="hint" id="instruction">Ambil atau pilih foto, periksa pratinjau, lalu tekan <strong>Upload Foto</strong>. Waktu foto dan nama kategori ditambahkan otomatis di bagian bawah foto.</p>
+      <p class="hint" id="instruction">Ambil atau pilih foto, periksa pratinjau, lalu tekan <strong>Upload Foto</strong>. Pilih nama Anda terlebih dahulu. Waktu foto, kategori, dan nama PIC ditambahkan otomatis di bagian bawah foto.</p>
     </section>
 
     <section class="card error-card" id="errorCard" hidden>
@@ -27,6 +27,14 @@
 
     <section id="uploader" hidden>
       <div class="notice" id="restoredNotice" hidden></div>
+
+      <div class="card pic-card">
+        <label class="label" for="picSelect">Nama PIC</label>
+        <select id="picSelect" disabled>
+          <option value="">Memuat daftar nama…</option>
+        </select>
+        <p class="hint" id="picHint"></p>
+      </div>
 
       <div class="pick-buttons">
         <label class="btn btn-primary" id="cameraLabel">

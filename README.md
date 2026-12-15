@@ -34,12 +34,18 @@ dan rate limit di backend.
 3. Tunggu ±1 menit, buka `https://adminsystemgaspi.github.io/dss-photo-repository/?category=DCS` — harus muncul
    halaman upload kategori DCS.
 
+## Nama PIC
+
+Sebelum upload, pengguna wajib memilih namanya dari dropdown **Nama PIC**. Isi dropdown diambil dari sheet **PIC** di
+spreadsheet log (diisi admin) dan hanya menampilkan nama yang di-assign ke kategori halaman tersebut. Nama terakhir yang
+dipilih diingat di perangkat. Nama PIC tercetak di pita timestamp dan dicatat di Upload Log.
+
 ## Timestamp & kompresi foto
 
 Sebelum dikirim, setiap foto diolah di HP:
 
 - **Bagian timestamp terpisah** ditambahkan di **bawah** foto (pita gelap). Isi foto tidak tertutup apa pun.
-  Isinya: nama kategori (mis. *Refilling*), waktu foto `DD-MM-YYYY HH:MM:SS WIB`, dan *DSS Photo Repository*.
+  Isinya: nama kategori (mis. *Refilling*), waktu foto `DD-MM-YYYY HH:MM:SS WIB`, nama PIC, dan *DSS Photo Repository*.
 - **Waktu foto** diambil dari data EXIF kamera (waktu pemotretan asli). Bila tidak ada, dipakai waktu file atau
   waktu saat upload.
 - **Kompresi maks. 2 MB** (`MAX_OUTPUT_BYTES` di `config.js`). Resolusi dipertahankan; yang diturunkan lebih dulu

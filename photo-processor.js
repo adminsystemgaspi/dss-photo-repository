@@ -1,7 +1,7 @@
 /**
  * Pengolah foto di perangkat, dijalankan sebelum upload:
  *  1. Menambahkan BAGIAN TIMESTAMP di bawah foto (pita terpisah; isi foto tidak ditimpa)
- *     berisi nama kategori + waktu foto + "DSS Photo Repository".
+ *     berisi nama kategori + waktu foto + nama PIC + "DSS Photo Repository".
  *  2. Mengompres menjadi JPEG berukuran maks. CFG.MAX_OUTPUT_BYTES (default 2 MB)
  *     dengan mempertahankan resolusi: kualitas JPEG diturunkan bertahap lebih dulu,
  *     resolusi baru dikecilkan bila kualitas minimum belum cukup.
@@ -112,7 +112,7 @@
     return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', quality); });
   }
 
-  function drawStamped(img, scale, category, timeText) {
+  function drawStamped(img, scale, category, pic, timeText) {
     var w = Math.max(1, Math.round(img.naturalWidth * scale));
     var h = Math.max(1, Math.round(img.naturalHeight * scale));
     var band = Math.max(64, Math.round(Math.min(w, h) * 0.08));
@@ -135,6 +135,11 @@
     ctx.font = '400 ' + Math.round(band * 0.25) + 'px ' + FONT;
     ctx.fillText(timeText + ' WIB', padX, h + band * 0.82, w * 0.6);
     ctx.textAlign = 'right';
+    if (pic) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 ' + Math.round(band * 0.25) + 'px ' + FONT;
+      ctx.fillText('PIC: ' + pic, w - padX, h + band * 0.46, w * 0.36);
+    }
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '500 ' + Math.round(band * 0.22) + 'px ' + FONT;
     ctx.fillText('DSS Photo Repository', w - padX, h + band * 0.82, w * 0.36);
@@ -152,7 +157,7 @@
     var scale = Math.min(1, Math.sqrt(MAX_CANVAS_PIXELS / area));
     var best = null;
     for (var round = 0; round < 6; round++) {
-      var canvas = drawStamped(img, scale, opts.category, timeText);
+      var canvas = drawStamped(img, scale, opts.category, opts.pic, timeText);
       for (var i = 0; i < QUALITY_STEPS.length; i++) {
         var out = await toJpeg(canvas, QUALITY_STEPS[i]);
         if (!out) break;
