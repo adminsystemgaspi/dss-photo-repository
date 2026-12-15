@@ -223,7 +223,7 @@
   function renderItem(item) {
     var li = itemElement(item);
     li.className = 'item ' + item.status;
-    var label = item.status === 'done' ? '✓ Tersimpan'
+    var label = item.status === 'done' ? (item.stampedOk === false ? '✓ Tersimpan (tanpa timestamp)' : '✓ Tersimpan')
       : item.status === 'failed' ? '✕ ' + (item.error || 'Gagal')
       : item.status === 'uploading' ? item.stage
       : formatSize(item.size);
@@ -322,6 +322,17 @@
     item.status = 'uploading';
     item.error = '';
     var last = null;
+    // Tambah timestamp + kompres (sekali per foto; hasil dipakai ulang saat retry).
+    if (!item.prepared) {
+      item.stage = 'Menyiapkan…';
+      renderAll();
+      try {
+        item.prepared = await window.DSSPhoto.process(item.blob, { category: state.category, lastModified: item.lastModified });
+      } catch (e) {
+        item.prepared = { blob: item.blob, mime: item.mime, stamped: false };
+      }
+    }
+    var payload = item.prepared;
     for (var attempt = 0; attempt <= CFG.AUTO_RETRIES; attempt++) {
       if (state.abort) break;
       if (attempt > 0) {
@@ -333,7 +344,7 @@
       renderAll();
       var data;
       try {
-        data = await readBase64(item.blob);
+        data = await readBase64(payload.blob);
       } catch (e) {
         last = { code: 'READ_ERROR', message: e.message, retryable: false };
         break;
@@ -342,12 +353,14 @@
       renderAll();
       var res = await postJson({
         action: 'upload', category: state.category, uploadId: item.id,
-        deviceId: state.deviceId, fileName: item.name, mimeType: item.mime, size: item.size, data: data
+        deviceId: state.deviceId, fileName: item.name, mimeType: payload.mime, size: payload.blob.size, data: data
       });
       data = null;
       if (res.ok) {
         item.status = 'done';
         item.fileId = res.fileId;
+        item.stampedOk = payload.stamped;
+        item.prepared = null; // bebaskan memori
         db.del(item.id);
         renderAll();
         return;

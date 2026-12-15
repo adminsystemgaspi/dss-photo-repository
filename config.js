@@ -9,8 +9,11 @@ window.DSS_CONFIG = {
   // Whitelist kategori — harus sama dengan CATEGORIES di backend Config.gs.
   CATEGORIES: ['DCS', 'Refilling', 'QA-QC Report', 'Logistic Report'],
 
-  // Batas ukuran per foto (MB) — samakan dengan MAX_FILE_MB di backend.
+  // Batas ukuran foto ASLI yang boleh dipilih (MB) — samakan dengan MAX_FILE_MB di backend.
   MAX_FILE_MB: 20,
+
+  // Ukuran maksimal foto setelah diberi timestamp & dikompres (byte). 2.000.000 = 2 MB.
+  MAX_OUTPUT_BYTES: 2000000,
 
   // Jumlah upload bersamaan per perangkat.
   CONCURRENCY: 3,

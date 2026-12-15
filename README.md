@@ -7,6 +7,7 @@ Backend: [dss-photo-repository-backend](https://github.com/adminsystemgaspi/dss-
 index.html   Struktur halaman
 style.css    Tampilan mobile-first
 app.js       Antrean, pratinjau, upload, retry, notifikasi
+photo-processor.js  Timestamp + kompresi foto di perangkat sebelum upload
 config.js    ⚙️  API_URL Apps Script + batas (tanpa rahasia)
 .nojekyll    Sajikan file apa adanya di GitHub Pages
 ```
@@ -33,6 +34,22 @@ dan rate limit di backend.
 3. Tunggu ±1 menit, buka `https://adminsystemgaspi.github.io/dss-photo-repository/?category=DCS` — harus muncul
    halaman upload kategori DCS.
 
+## Timestamp & kompresi foto
+
+Sebelum dikirim, setiap foto diolah di HP:
+
+- **Bagian timestamp terpisah** ditambahkan di **bawah** foto (pita gelap). Isi foto tidak tertutup apa pun.
+  Isinya: nama kategori (mis. *Refilling*), waktu foto `DD-MM-YYYY HH:MM:SS WIB`, dan *DSS Photo Repository*.
+- **Waktu foto** diambil dari data EXIF kamera (waktu pemotretan asli). Bila tidak ada, dipakai waktu file atau
+  waktu saat upload.
+- **Kompresi maks. 2 MB** (`MAX_OUTPUT_BYTES` di `config.js`). Resolusi dipertahankan; yang diturunkan lebih dulu
+  adalah kualitas JPEG (0,92 → 0,74). Resolusi baru dikecilkan bertahap bila masih di atas 2 MB (sangat jarang untuk
+  foto biasa). Hasil uji foto 12 MP: ±1,8 MB pada resolusi penuh, teks kecil tetap terbaca.
+- Foto yang disimpan di Drive adalah hasil olahan ini (JPEG), bukan file asli.
+- Bila browser tidak bisa membuka foto (mis. HEIC di Chrome Android), foto dikirim apa adanya **tanpa timestamp**
+  dan statusnya tampil "Tersimpan (tanpa timestamp)".
+- Foto diproses satu per satu agar hemat memori; upload tetap maks. 3 bersamaan.
+
 ## Fitur
 
 - Tombol **Ambil Foto** (kamera belakang, `capture="environment"`) dan **Pilih dari Galeri** (banyak foto sekaligus).
@@ -41,7 +58,7 @@ dan rate limit di backend.
 - Tombol **Ulangi yang gagal** hanya mengirim foto gagal; foto yang sudah berhasil tidak dikirim ulang
   (Upload ID yang sama juga mencegah duplikasi di backend).
 - Antrean disimpan di IndexedDB: bila halaman tertutup sebelum upload selesai, foto dipulihkan saat dibuka lagi.
-- Validasi tipe (JPG/PNG/HEIC/HEIF/WEBP) dan ukuran (≤ 20 MB) di perangkat; diulang di backend.
+- Validasi tipe (JPG/PNG/HEIC/HEIF/WEBP) dan ukuran foto asli (≤ 20 MB) di perangkat; diulang di backend.
 - Notifikasi berupa toast/modal, bukan `alert()`.
 
 ## Menguji dari HP
@@ -55,7 +72,8 @@ dan rate limit di backend.
 5. Uji gagal: aktifkan **mode pesawat** di tengah upload → foto yang sedang dikirim gagal → matikan mode pesawat →
    **Ulangi yang gagal** → semua tersimpan, tanpa duplikat di Drive.
 6. Uji pemulihan: pilih foto, tutup tab sebelum upload, buka link lagi → foto muncul kembali di antrean.
-7. Cek Drive: `Kategori/DD-MM-YYYY/HH.00/Photos/` berisi foto; cek Upload Log di spreadsheet.
+7. Cek Drive: `Kategori/DD-MM-YYYY/HH.00/Photos/` berisi foto dengan pita timestamp di bawahnya, ukuran ≤ 2 MB;
+   cek Upload Log di spreadsheet.
 8. Uji link salah: ubah `category=` menjadi nilai lain → muncul pesan error, tombol upload tidak ada.
 
 Catatan iPhone: saat memilih dari galeri, iOS biasanya mengirim JPEG (konversi otomatis dari HEIC). Bila file HEIC
