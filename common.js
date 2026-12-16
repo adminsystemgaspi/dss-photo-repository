@@ -227,10 +227,125 @@
     $('rResend').onclick = function () { send(null); };
   }
 
+  // ---------------------------------------------------------------- menu akun & ganti password
+
+  function initAccountMenu() {
+    var btn = $('accountBtn'), menu = $('accountMenu');
+    if (!btn || !menu) return;
+    function close() { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+    btn.onclick = function (e) {
+      e.stopPropagation();
+      menu.hidden = !menu.hidden;
+      btn.setAttribute('aria-expanded', String(!menu.hidden));
+    };
+    menu.addEventListener('click', close);
+    document.addEventListener('click', function (e) { if (!menu.contains(e.target) && e.target !== btn) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  }
+
+  /**
+   * Form "Ganti password" untuk pengguna yang sedang login:
+   * - cara utama: password lama + password baru;
+   * - bila lupa password lama: kode OTP dikirim ke email akun.
+   * Halaman memberi tahu akun aktif lewat DSS.user, dan menerima token baru lewat DSS.onTokenChange.
+   */
+  function initChangePassword() {
+    if (!$('changePwBtn')) return;
+    var modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.id = 'pwModal';
+    modal.hidden = true;
+    modal.innerHTML =
+      '<form class="modal-box form" id="pwForm" role="dialog" aria-modal="true" aria-labelledby="pwTitle">' +
+      '  <h3 id="pwTitle">Ganti password</h3>' +
+      '  <div class="form" id="pwModeOld"><label>Password lama<input type="password" id="pwOld" autocomplete="current-password"></label></div>' +
+      '  <div class="form" id="pwModeOtp" hidden><p class="notice" id="pwOtpInfo"></p>' +
+      '    <label>Kode OTP<input type="text" id="pwOtp" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code"></label></div>' +
+      '  <label>Password baru<input type="password" id="pwNew" autocomplete="new-password"></label>' +
+      '  <label>Ulangi password baru<input type="password" id="pwNew2" autocomplete="new-password"></label>' +
+      '  <button type="button" class="link-btn forgot-link" id="pwUseOtp">Lupa password lama? Kirim kode OTP ke email</button>' +
+      '  <p class="form-error" id="pwError" role="alert"></p>' +
+      '  <div class="modal-actions">' +
+      '    <button type="button" class="btn btn-ghost" id="pwCancel">Batal</button>' +
+      '    <button type="submit" class="btn btn-primary" id="pwSave">Simpan</button>' +
+      '  </div>' +
+      '</form>';
+    document.body.appendChild(modal);
+    enhancePasswordInputs(modal);
+    var useOtp = false;
+
+    function open() {
+      useOtp = false;
+      ['pwOld', 'pwNew', 'pwNew2', 'pwOtp'].forEach(function (id) { $(id).value = ''; });
+      hidePasswords(modal);
+      $('pwModeOld').hidden = false;
+      $('pwModeOtp').hidden = true;
+      $('pwUseOtp').hidden = false;
+      $('pwError').textContent = '';
+      modal.hidden = false;
+      $('pwOld').focus();
+    }
+    function close() { hidePasswords(modal); modal.hidden = true; }
+
+    async function sendOtp() {
+      if (!window.DSS.user) return;
+      var b = $('pwUseOtp');
+      b.disabled = true;
+      var res = await api({ action: 'requestReset', identity: window.DSS.user.username });
+      b.disabled = false;
+      if (!res.ok) { $('pwError').textContent = res.message; return; }
+      useOtp = true;
+      $('pwModeOld').hidden = true;
+      $('pwModeOtp').hidden = false;
+      $('pwUseOtp').hidden = true;
+      $('pwError').textContent = '';
+      $('pwOtpInfo').textContent = res.message + ' Bila email akun belum diisi, minta superadmin mengisinya.';
+      $('pwOtp').focus();
+    }
+
+    async function save(ev) {
+      ev.preventDefault();
+      var p1 = $('pwNew').value, p2 = $('pwNew2').value;
+      if (!useOtp && !$('pwOld').value) { $('pwError').textContent = 'Isi password lama.'; return; }
+      if (useOtp && !$('pwOtp').value.trim()) { $('pwError').textContent = 'Isi kode OTP dari email.'; return; }
+      if (p1.length < 6) { $('pwError').textContent = 'Password baru minimal 6 karakter.'; return; }
+      if (p1 !== p2) { $('pwError').textContent = 'Kedua password baru tidak sama.'; return; }
+      var btn = $('pwSave');
+      btn.disabled = true; btn.textContent = 'Menyimpan…';
+      var res;
+      if (useOtp) {
+        res = await api({ action: 'resetPassword', identity: window.DSS.user.username, otp: $('pwOtp').value.trim(), newPassword: p1 });
+        // Reset via OTP membatalkan semua sesi → login ulang otomatis dengan password baru.
+        if (res.ok) res = await api({ action: 'login', username: window.DSS.user.username, password: p1 });
+      } else {
+        res = await api({ action: 'changePassword', token: session.load(), oldPassword: $('pwOld').value, newPassword: p1 });
+      }
+      btn.disabled = false; btn.textContent = 'Simpan';
+      if (!res.ok) {
+        $('pwError').textContent = res.message;
+        if (res.code === 'INVALID_SESSION') { close(); session.clear(); location.reload(); }
+        return;
+      }
+      session.save(res.token, res.expiresAt);
+      if (window.DSS.onTokenChange) window.DSS.onTokenChange(res.token);
+      close();
+      toast('Password berhasil diganti. Sesi di perangkat lain otomatis keluar.', 'ok');
+    }
+
+    $('changePwBtn').addEventListener('click', open);
+    $('pwCancel').onclick = close;
+    $('pwUseOtp').onclick = sendOtp;
+    $('pwForm').addEventListener('submit', save);
+  }
+
   window.DSS = { $: $, store: store, api: api, toast: toast, confirm: confirmModal, session: session,
-    enhancePasswordInputs: enhancePasswordInputs, hidePasswords: hidePasswords };
+    enhancePasswordInputs: enhancePasswordInputs, hidePasswords: hidePasswords,
+    user: null,             // diisi halaman setelah login: { username, name, role }
+    onTokenChange: null };  // diisi halaman: dipanggil saat token sesi diganti
 
   // Skrip dimuat di akhir <body>, jadi elemen halaman sudah ada.
   enhancePasswordInputs();
   initForgotPassword();
+  initAccountMenu();
+  initChangePassword();
 })();

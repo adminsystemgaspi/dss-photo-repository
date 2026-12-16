@@ -51,6 +51,7 @@
       return;
     }
     state.user = user;
+    window.DSS.user = user;
     $('loginCard').hidden = true;
     $('panel').hidden = false;
     $('userBox').hidden = false;
@@ -400,6 +401,7 @@
   // ---------------------------------------------------------------- init
 
   function init() {
+    window.DSS.onTokenChange = function (token) { state.token = token; };
     $('loginForm').addEventListener('submit', doLogin);
     $('logoutBtn').addEventListener('click', doLogout);
     document.querySelectorAll('.tab').forEach(function (t) { t.onclick = function () { switchTab(t.dataset.tab); }; });

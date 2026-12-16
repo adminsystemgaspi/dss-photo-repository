@@ -221,3 +221,14 @@ a.row-sub { color: var(--primary); }
 #deleteResult.done { border-color: var(--ok); background: var(--ok-bg); }
 #deleteResult.done #dSummary { color: var(--ok); font-weight: 600; }
 .row-sub.warn { color: #b45309; }
+
+/* ---------- menu akun ---------- */
+.user-box { position: relative; }
+.account-btn { background: none; border: 1px solid rgba(255,255,255,.35); color: #fff; font: inherit; font-size: 14px; font-weight: 600; padding: 6px 10px; border-radius: 8px; cursor: pointer; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-btn #userName { color: #fff; }
+.account-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(15,23,42,.18); padding: 6px; display: grid; z-index: 20; }
+.account-menu a, .account-menu button { display: block; text-align: left; padding: 12px; border-radius: 8px; background: none; border: 0; font: inherit; font-size: 15px; color: var(--text); text-decoration: none; cursor: pointer; }
+.account-menu a:hover, .account-menu button:hover, .account-menu a:focus-visible, .account-menu button:focus-visible { background: #f1f5f9; }
+.account-menu #logoutBtn { color: var(--bad); }
+.modal-box .form-error { color: var(--bad); margin: 0; }
+.modal-box .notice { color: var(--text); margin: 0; }

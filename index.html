@@ -13,9 +13,14 @@
     <div class="topbar-row">
       <div class="brand">DSS Photo Repository</div>
       <div class="user-box" id="userBox" hidden>
-        <span id="userName"></span>
-        <a href="admin.html" class="topbar-link" id="adminLink" hidden>Admin</a>
-        <button type="button" class="topbar-link" id="logoutBtn">Keluar</button>
+        <button type="button" class="account-btn" id="accountBtn" aria-haspopup="true" aria-expanded="false">
+          <span id="userName"></span> <span aria-hidden="true">▾</span>
+        </button>
+        <div class="account-menu" id="accountMenu" hidden>
+          <a href="admin.html" id="adminLink" hidden>Halaman superadmin</a>
+          <button type="button" id="changePwBtn">Ganti password</button>
+          <button type="button" id="logoutBtn">Keluar</button>
+        </div>
       </div>
     </div>
   </header>

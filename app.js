@@ -290,6 +290,7 @@
   /** Tampilkan halaman upload untuk akun yang sudah login. */
   function applySession(res) {
     state.user = res.user;
+    window.DSS.user = res.user;
     state.categories = res.categories || [];
     $('loginCard').hidden = true;
     $('errorCard').hidden = true;
@@ -514,6 +515,8 @@
   }
 
   // ---------- init ----------
+  window.DSS.onTokenChange = function (token) { state.token = token; };
+
   function init() {
     if (!CFG.API_URL || CFG.API_URL.indexOf('PASTE_') === 0) {
       showError('Belum dikonfigurasi', 'URL backend belum diisi di config.js. Hubungi admin.');
