@@ -122,6 +122,7 @@
       badges.appendChild(el('span', 'badge ' + (u.active ? 'badge-ok' : 'badge-off'), u.active ? 'Aktif' : 'Nonaktif'));
       main.appendChild(badges);
       main.appendChild(el('div', 'row-sub', 'Akses: ' + accessText(u)));
+      main.appendChild(el('div', 'row-sub' + (u.email ? '' : ' warn'), u.email ? 'Email: ' + u.email : 'Email belum diisi — tidak bisa memakai lupa password'));
       li.appendChild(main);
       var actions = el('div', 'row-actions');
       var edit = el('button', 'btn btn-ghost btn-sm', 'Ubah');
@@ -146,6 +147,7 @@
     $('fUsername').value = isNew ? '' : u.username;
     $('fUsername').disabled = !isNew;
     $('fName').value = isNew ? '' : u.name;
+    $('fEmail').value = isNew ? '' : (u.email || '');
     $('fRole').value = isNew ? 'user' : u.role;
     $('fPassword').value = '';
     $('fPassword').required = isNew;
@@ -188,6 +190,7 @@
       isNew: !state.editingUser,
       username: $('fUsername').value.trim().toLowerCase(),
       name: $('fName').value.trim(),
+      email: $('fEmail').value.trim(),
       role: $('fRole').value,
       password: $('fPassword').value,
       access: $('fRole').value === 'superadmin' ? '*' : access,
@@ -197,6 +200,7 @@
     var res = await admin('saveUser', data);
     busy($('userSave'), false);
     if (!res.ok) { $('userFormError').textContent = res.message; return; }
+    window.DSS.hidePasswords($('userForm'));
     $('userModal').hidden = true;
     state.users = res.users;
     state.categories = res.categories;
@@ -346,8 +350,11 @@
     $('dNote').textContent = skipped ? skipped + ' foto yang belum dianalisis tidak ikut dihapus (centang opsi di atas bila ingin ikut dihapus).' : '';
     $('dDelete').textContent = 'Hapus ' + res.deletable + ' foto permanen (' + (res.deletableBytes / 1048576).toFixed(1) + ' MB)';
     $('dDelete').disabled = res.deletable === 0;
+    $('dDelete').hidden = false;
     $('dProgressWrap').hidden = true;
+    $('dProgress').style.width = '0';
     $('dProgressText').textContent = '';
+    $('deleteResult').classList.remove('done');
     $('deleteResult').hidden = false;
   }
 
@@ -370,13 +377,21 @@
       done += res.deleted;
       failed += res.failed;
     } while (res.remaining > 0 && res.deleted > 0);
-    $('dProgress').style.width = '100%';
+    // Selesai: sembunyikan progres & tombol hapus, tampilkan hasil akhir yang jelas.
     $('dPreview').disabled = false;
+    $('dProgressWrap').hidden = true;
+    $('dDelete').hidden = true;
+    $('dByStatus').innerHTML = '';
+    $('dNote').textContent = '';
     if (!res.ok) {
-      $('dProgressText').textContent = 'Terhenti: ' + res.message + ' (' + done + ' foto sudah terhapus).';
+      $('dSummary').textContent = 'Penghapusan terhenti: ' + res.message;
+      $('dProgressText').textContent = done + ' foto sempat terhapus. Tekan "Cek jumlah foto" untuk melihat sisanya, lalu coba lagi.';
       toast(res.message, 'bad');
     } else {
-      $('dProgressText').textContent = done + ' foto terhapus' + (failed ? ', ' + failed + ' gagal (lihat kolom Error Message di Upload Log).' : '.');
+      $('deleteResult').classList.add('done');
+      $('dSummary').textContent = '✓ Penghapusan selesai: ' + done + ' foto terhapus permanen' +
+        (failed ? ', ' + failed + ' foto gagal dihapus (lihat kolom Error Message di Upload Log).' : '.');
+      $('dProgressText').textContent = 'Tercatat di Cleanup Log. Untuk menghapus foto lain, ubah filter lalu tekan "Cek jumlah foto".';
       toast(done + ' foto terhapus.', failed ? 'bad' : 'ok');
     }
     lastPreview = null;
@@ -389,7 +404,7 @@
     $('logoutBtn').addEventListener('click', doLogout);
     document.querySelectorAll('.tab').forEach(function (t) { t.onclick = function () { switchTab(t.dataset.tab); }; });
     $('addUserBtn').onclick = function () { openUserForm(null); };
-    $('userCancel').onclick = function () { $('userModal').hidden = true; };
+    $('userCancel').onclick = function () { window.DSS.hidePasswords($('userForm')); $('userModal').hidden = true; };
     $('userForm').addEventListener('submit', saveUser);
     $('fRole').addEventListener('change', syncAccessVisibility);
     $('addCategoryBtn').onclick = function () { openCategoryForm(null); };

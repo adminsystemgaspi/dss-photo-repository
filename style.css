@@ -202,3 +202,22 @@ a.row-sub { color: var(--primary); }
 .btn-danger { background: var(--bad); }
 .btn-danger:active { background: #991b1b; }
 #deleteResult .progress { margin: 12px 0 4px; max-width: none; }
+
+/* ---------- password: tombol lihat ---------- */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { width: 100%; padding-right: 52px !important; }
+.pw-toggle {
+  position: absolute; top: 0; right: 0; height: 100%; width: 48px;
+  display: flex; align-items: center; justify-content: center;
+  background: none; border: 0; color: var(--muted); cursor: pointer; border-radius: 0 10px 10px 0;
+}
+.pw-toggle svg { width: 20px; height: 20px; }
+.pw-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.forgot-link { color: var(--primary); justify-self: start; }
+#resetCard .notice { margin: 0; }
+#resetCard > .hint { margin-top: 16px; }
+#resetCard > .link-btn { color: var(--primary); margin-top: 4px; }
+.link-btn:disabled { color: var(--muted); cursor: default; }
+#deleteResult.done { border-color: var(--ok); background: var(--ok-bg); }
+#deleteResult.done #dSummary { color: var(--ok); font-weight: 600; }
+.row-sub.warn { color: #b45309; }

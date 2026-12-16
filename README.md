@@ -23,6 +23,9 @@ config.js    ⚙️  API_URL Apps Script + batas (tanpa rahasia)
 | Upload + jenis laporan terpilih | `…/?category=DCS` (dst.) | Link QR per lokasi; jenis laporan langsung terpilih |
 | Superadmin | `https://adminsystemgaspi.github.io/dss-photo-repository/admin.html` | Kelola akun, akses, jenis laporan, hapus foto |
 
+Semua kolom password punya tombol mata untuk melihat isinya. Lupa password: tautan **"Lupa password?"** di form
+login → kode OTP dikirim ke email akun (diisi superadmin) → masukkan kode + password baru.
+
 Petugas login sekali (sesi 12 jam), lalu memilih jenis laporan dari dropdown yang hanya berisi jenis laporan yang
 diizinkan untuk akunnya. Link QR lama (`?category=…`) tetap berfungsi. Semua pemeriksaan akses dilakukan di backend.
 
