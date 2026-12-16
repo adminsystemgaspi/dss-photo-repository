@@ -6,39 +6,35 @@ Backend: [dss-photo-repository-backend](https://github.com/adminsystemgaspi/dss-
 ```
 index.html   Struktur halaman
 style.css    Tampilan mobile-first
-app.js       Antrean, pratinjau, upload, retry, notifikasi
+app.js       Login petugas, pilih jenis laporan, antrean, pratinjau, upload, retry
+admin.html   Halaman superadmin (akun & jenis laporan)
+admin.js     Logika halaman superadmin
+common.js    Fungsi bersama: komunikasi backend, sesi login, toast, dialog
 photo-processor.js  Timestamp + kompresi foto di perangkat sebelum upload
 config.js    ⚙️  API_URL Apps Script + batas (tanpa rahasia)
 .nojekyll    Sajikan file apa adanya di GitHub Pages
 ```
 
-## Satu aplikasi, empat link QR
+## Halaman & link
 
-Kategori diambil dari parameter `category`. Keempat link ini final dan langsung bisa dijadikan QR Code:
+| Halaman | Link | Untuk |
+|---|---|---|
+| Upload | `https://adminsystemgaspi.github.io/dss-photo-repository/` | Petugas: login, pilih jenis laporan, upload |
+| Upload + jenis laporan terpilih | `…/?category=DCS` (dst.) | Link QR per lokasi; jenis laporan langsung terpilih |
+| Superadmin | `https://adminsystemgaspi.github.io/dss-photo-repository/admin.html` | Kelola akun, akses, jenis laporan |
 
-```
-https://adminsystemgaspi.github.io/dss-photo-repository/?category=DCS
-https://adminsystemgaspi.github.io/dss-photo-repository/?category=Refilling
-https://adminsystemgaspi.github.io/dss-photo-repository/?category=QA-QC%20Report
-https://adminsystemgaspi.github.io/dss-photo-repository/?category=Logistic%20Report
-```
-
-Kategori divalidasi ulang di backend (whitelist). V1 tidak memakai access key: siapa pun yang memegang link bisa
-upload, jadi bagikan link/QR hanya ke tim. Pelindung yang tetap aktif: whitelist kategori, validasi tipe & ukuran file,
-dan rate limit di backend.
+Petugas login sekali (sesi 12 jam), lalu memilih jenis laporan dari dropdown yang hanya berisi jenis laporan yang
+diizinkan untuk akunnya. Link QR lama (`?category=…`) tetap berfungsi. Semua pemeriksaan akses dilakukan di backend.
 
 ## Deployment GitHub Pages
 
 1. Isi `API_URL` di `config.js` dengan Web App URL Apps Script (berakhiran `/exec`), commit ke `main`.
 2. Repo → **Settings → Pages** → Source: **Deploy from a branch**, Branch: **main** / **(root)** → Save.
-3. Tunggu ±1 menit, buka `https://adminsystemgaspi.github.io/dss-photo-repository/?category=DCS` — harus muncul
-   halaman upload kategori DCS.
+3. Tunggu ±1 menit, buka `https://adminsystemgaspi.github.io/dss-photo-repository/` — harus muncul form login.
 
 ## Nama PIC
 
-Sebelum upload, pengguna wajib memilih namanya dari dropdown **Nama PIC**. Isi dropdown diambil dari sheet **PIC** di
-spreadsheet log (diisi admin) dan hanya menampilkan nama yang di-assign ke kategori halaman tersebut. Nama terakhir yang
-dipilih diingat di perangkat. Nama PIC tercetak di pita timestamp dan dicatat di Upload Log.
+Nama PIC = nama akun yang login (diatur superadmin). Nama ini tercetak di pita timestamp dan dicatat di Upload Log.
 
 ## Timestamp & kompresi foto
 
@@ -71,7 +67,7 @@ Sebelum dikirim, setiap foto diolah di HP:
 
 **Android (Chrome)** dan **iPhone (Safari)**, ulangi untuk keduanya:
 
-1. Scan QR (atau buka link) → nama kategori tampil besar.
+1. Scan QR (atau buka link) → login → jenis laporan terpilih sesuai QR (atau pilih dari dropdown).
 2. **Ambil Foto** → kamera belakang terbuka → ambil 2–3 foto (tekan tombol lagi untuk tiap foto).
 3. **Pilih dari Galeri** → pilih ±10 foto sekaligus → pratinjau muncul. Hapus satu foto dengan ×.
 4. **Upload** → status per foto berubah "Mengirim…" → "✓ Tersimpan".

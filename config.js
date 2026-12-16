@@ -1,13 +1,10 @@
 /**
  * Konfigurasi frontend DSS Photo Repository.
- * TIDAK berisi rahasia. Kategori ditentukan oleh link QR (?category=...).
+ * TIDAK berisi rahasia. Akun & jenis laporan dikelola superadmin di admin.html.
  */
 window.DSS_CONFIG = {
   // URL Web App Apps Script (berakhiran /exec). Ganti setelah deploy backend.
   API_URL: 'https://script.google.com/macros/s/AKfycbyBItZAL7_so6__ytpHE69B6HfzTGHMi40VF6JpvfFRcgUg_1Kdo_HCGjR3MZPNIDwedw/exec',
-
-  // Whitelist kategori — harus sama dengan CATEGORIES di backend Config.gs.
-  CATEGORIES: ['DCS', 'Refilling', 'QA-QC Report', 'Logistic Report'],
 
   // Batas ukuran foto ASLI yang boleh dipilih (MB) — samakan dengan MAX_FILE_MB di backend.
   MAX_FILE_MB: 20,

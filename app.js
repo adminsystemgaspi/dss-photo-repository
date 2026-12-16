@@ -23,13 +23,13 @@
   var MAX_BYTES = CFG.MAX_FILE_MB * 1024 * 1024;
   var MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp' };
   var ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp'];
-  var FATAL_CODES = ['INVALID_CATEGORY'];
   var REPORT_AFTER_FAILED_RUNS = 2;
 
   var state = {
-    category: null,
-    pic: '',
-    pics: null,
+    token: null,
+    user: null,          // { username, name, role }
+    categories: [],      // jenis laporan yang boleh dipilih akun ini
+    category: '',        // jenis laporan terpilih
     deviceId: null,
     items: [],
     running: false,
@@ -38,13 +38,10 @@
   };
   var elements = {}; // item.id → <li>
 
-  function $(id) { return document.getElementById(id); }
+  var $ = window.DSS.$;
 
   // ---------- util ----------
-  var store = {
-    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* mode privat */ } }
-  };
+  var store = window.DSS.store;
 
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -88,29 +85,8 @@
   }
 
   // ---------- UI helpers ----------
-  function toast(message, kind) {
-    var el = document.createElement('div');
-    el.className = 'toast' + (kind ? ' ' + kind : '');
-    el.textContent = message;
-    $('toasts').appendChild(el);
-    setTimeout(function () { el.remove(); }, kind === 'bad' ? 6000 : 3500);
-  }
-
-  function confirmModal(title, text, okLabel) {
-    return new Promise(function (resolve) {
-      $('modalTitle').textContent = title;
-      $('modalText').textContent = text;
-      $('modalOk').textContent = okLabel || 'Ya';
-      $('modal').hidden = false;
-      function done(v) {
-        $('modal').hidden = true;
-        $('modalOk').onclick = $('modalCancel').onclick = null;
-        resolve(v);
-      }
-      $('modalOk').onclick = function () { done(true); };
-      $('modalCancel').onclick = function () { done(false); };
-    });
-  }
+  var toast = window.DSS.toast;
+  var confirmModal = window.DSS.confirm;
 
   function showError(title, text) {
     $('errorTitle').textContent = title;
@@ -249,8 +225,8 @@
       : 'Belum ada foto';
     $('clearBtn').hidden = !state.items.length || state.running;
     var btn = $('uploadBtn');
-    btn.disabled = state.running || pending === 0 || !state.pic;
-    $('picSelect').disabled = state.running || !state.pics || !state.pics.length;
+    btn.disabled = state.running || pending === 0 || !state.category;
+    $('categorySelect').disabled = state.running || !state.categories.length;
     if (state.running) {
       btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Mengupload…';
     } else {
@@ -266,8 +242,8 @@
     var c = counts();
     if (state.running) {
       $('progressText').textContent = run.finished + ' / ' + run.total + ' selesai (' + pct + '%)';
-    } else if (state.items.length && !state.pic) {
-      $('progressText').textContent = 'Pilih nama PIC terlebih dahulu';
+    } else if (state.items.length && !state.category) {
+      $('progressText').textContent = 'Pilih jenis laporan terlebih dahulu';
     } else if (run.total) {
       $('progressText').textContent = c.failed ? c.failed + ' foto gagal' : 'Semua foto tersimpan';
     } else {
@@ -288,85 +264,119 @@
   }
 
   // ---------- komunikasi backend ----------
-  function postJson(body) {
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, CFG.REQUEST_TIMEOUT_MS);
-    return fetch(CFG.API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(body),
-      redirect: 'follow',
-      credentials: 'omit',
-      signal: ctrl ? ctrl.signal : undefined
-    }).then(function (r) {
-      return r.text().then(function (text) {
-        try { return JSON.parse(text); } catch (e) {
-          return { ok: false, code: 'BAD_RESPONSE', retryable: true, message: 'Respons server tidak valid (HTTP ' + r.status + ')' };
-        }
-      });
-    }).catch(function (e) {
-      var timeout = e && e.name === 'AbortError';
-      return { ok: false, code: timeout ? 'TIMEOUT' : 'NETWORK', retryable: true,
-        message: timeout ? 'Waktu habis — koneksi lambat' : 'Koneksi terputus' };
-    }).then(function (res) { clearTimeout(timer); return res; });
+  var postJson = window.DSS.api;
+
+  // ---------- sesi login ----------
+  function saveSession(token, expiresAt) {
+    state.token = token;
+    window.DSS.session.save(token, expiresAt);
   }
 
-  function setPicHint(text, withRetry) {
-    var hint = $('picHint');
-    hint.textContent = text || '';
-    if (withRetry) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'link-btn';
-      b.style.color = 'var(--primary)';
-      b.textContent = ' Coba lagi';
-      b.onclick = function () { setPicHint('Memuat…'); ping(); };
-      hint.appendChild(b);
-    }
+  function clearSession() {
+    state.token = null;
+    state.user = null;
+    window.DSS.session.clear();
   }
 
-  function fillPicSelect(names) {
-    var sel = $('picSelect');
-    var saved = store.get('dss_pic:' + state.category);
-    var current = state.pic || saved;
+  function showLogin(message) {
+    $('loginCard').hidden = false;
+    $('uploader').hidden = true;
+    $('actionbar').hidden = true;
+    $('userBox').hidden = true;
+    $('loginError').textContent = message || '';
+    setTimeout(function () { $('loginUser').focus(); }, 50);
+  }
+
+  /** Tampilkan halaman upload untuk akun yang sudah login. */
+  function applySession(res) {
+    state.user = res.user;
+    state.categories = res.categories || [];
+    $('loginCard').hidden = true;
+    $('errorCard').hidden = true;
+    $('uploader').hidden = false;
+    $('actionbar').hidden = false;
+    $('userBox').hidden = false;
+    $('userName').textContent = res.user.name;
+    $('adminLink').hidden = res.user.role !== 'superadmin';
+    fillCategorySelect();
+  }
+
+  function fillCategorySelect() {
+    var sel = $('categorySelect');
+    var fromUrl = new URLSearchParams(location.search).get('category');
+    var last = store.get('dss_last_category');
+    var wanted = state.category || fromUrl || last;
     sel.innerHTML = '';
     var placeholder = document.createElement('option');
     placeholder.value = '';
-    placeholder.textContent = names.length ? '— Pilih nama Anda —' : 'Belum ada nama untuk kategori ini';
+    placeholder.textContent = state.categories.length ? '— Pilih jenis laporan —' : 'Belum ada jenis laporan untuk akun ini';
     sel.appendChild(placeholder);
-    names.forEach(function (n) {
+    state.categories.forEach(function (n) {
       var o = document.createElement('option');
       o.value = n; o.textContent = n;
       sel.appendChild(o);
     });
-    state.pics = names;
-    state.pic = names.indexOf(current) >= 0 ? current : '';
-    sel.value = state.pic;
-    setPicHint(names.length ? '' : 'Belum ada nama PIC untuk kategori ini. Hubungi admin.');
+    if (state.categories.length === 1) wanted = state.categories[0];
+    state.category = state.categories.indexOf(wanted) >= 0 ? wanted : '';
+    sel.value = state.category;
+    $('categoryHint').textContent = state.categories.length ? '' : 'Hubungi superadmin untuk mendapatkan akses jenis laporan.';
+    document.title = (state.category ? state.category + ' · ' : '') + 'DSS Photo Repository';
     renderAll();
   }
 
-  function ping() {
-    var url = CFG.API_URL + '?action=ping&category=' + encodeURIComponent(state.category);
-    return fetch(url, { credentials: 'omit', redirect: 'follow' })
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (!res.categoryValid) { showError('Kategori tidak valid', 'Kategori "' + state.category + '" tidak dikenali server.'); return; }
-        fillPicSelect(res.pics || []);
-      })
-      .catch(function () {
-        $('picSelect').innerHTML = '<option value="">Daftar nama gagal dimuat</option>';
-        setPicHint('Periksa koneksi internet. Foto tetap aman di antrean.', true);
-      });
-  }
-
-  function onPicChange() {
-    state.pic = $('picSelect').value;
-    store.set('dss_pic:' + state.category, state.pic);
-    $('picSelect').parentNode.classList.remove('attention');
-    // Foto yang belum terkirim diproses ulang agar nama PIC di pita timestamp ikut berubah.
+  function onCategoryChange() {
+    state.category = $('categorySelect').value;
+    store.set('dss_last_category', state.category);
+    $('categorySelect').parentNode.classList.remove('attention');
+    document.title = (state.category ? state.category + ' · ' : '') + 'DSS Photo Repository';
+    // Foto yang belum terkirim diproses ulang agar jenis laporan di pita timestamp ikut berubah.
     state.items.forEach(function (it) { if (it.status !== 'done') it.prepared = null; });
     renderAll();
+  }
+
+  /** Muat ulang profil & daftar jenis laporan dari server (dipakai saat buka halaman). */
+  function refreshMe() {
+    return postJson({ action: 'me', token: state.token }).then(function (res) {
+      if (res.ok) { applySession(res); return true; }
+      if (res.code === 'INVALID_SESSION') {
+        clearSession();
+        showLogin('Sesi berakhir. Silakan login kembali.');
+        return false;
+      }
+      $('loginCard').hidden = true;
+      showError('Server belum terjangkau', 'Periksa koneksi internet lalu muat ulang halaman. Foto di antrean tetap aman.');
+      return false;
+    });
+  }
+
+  async function doLogin(ev) {
+    ev.preventDefault();
+    var username = $('loginUser').value.trim();
+    var password = $('loginPass').value;
+    if (!username || !password) { $('loginError').textContent = 'Isi username dan password.'; return; }
+    $('loginBtn').disabled = true;
+    $('loginBtn').textContent = 'Memeriksa…';
+    $('loginError').textContent = '';
+    var res = await postJson({ action: 'login', username: username, password: password });
+    $('loginBtn').disabled = false;
+    $('loginBtn').textContent = 'Masuk';
+    if (!res.ok) { $('loginError').textContent = res.message || 'Login gagal.'; return; }
+    $('loginPass').value = '';
+    saveSession(res.token, res.expiresAt);
+    applySession(res);
+    if (counts().queued + counts().failed > 0) toast('Login berhasil. Foto di antrean siap di-upload.', 'ok');
+  }
+
+  async function doLogout() {
+    if (state.running) { toast('Tunggu upload selesai sebelum keluar.', 'bad'); return; }
+    var pending = counts().queued + counts().failed;
+    var ok = await confirmModal('Keluar dari akun?',
+      pending ? pending + ' foto yang belum ter-upload tetap tersimpan di perangkat ini dan bisa dikirim setelah login lagi.' : 'Anda perlu login lagi untuk upload foto.',
+      'Keluar');
+    if (!ok) return;
+    clearSession();
+    state.category = '';
+    showLogin();
   }
 
   async function uploadOne(item) {
@@ -378,7 +388,7 @@
       item.stage = 'Menyiapkan…';
       renderAll();
       try {
-        item.prepared = await window.DSSPhoto.process(item.blob, { category: state.category, pic: state.pic, lastModified: item.lastModified });
+        item.prepared = await window.DSSPhoto.process(item.blob, { category: state.category, pic: state.user.name, lastModified: item.lastModified });
       } catch (e) {
         item.prepared = { blob: item.blob, mime: item.mime, stamped: false };
       }
@@ -403,7 +413,7 @@
       item.stage = 'Mengirim…';
       renderAll();
       var res = await postJson({
-        action: 'upload', category: state.category, pic: state.pic, uploadId: item.id,
+        action: 'upload', token: state.token, category: state.category, uploadId: item.id,
         deviceId: state.deviceId, fileName: item.name, mimeType: payload.mime, size: payload.blob.size, data: data
       });
       data = null;
@@ -417,22 +427,18 @@
         return;
       }
       last = res;
-      if (FATAL_CODES.indexOf(res.code) >= 0) { state.abort = 'fatal'; break; }
-      if (res.code === 'INVALID_PIC') { state.abort = 'pic'; break; }
+      if (res.code === 'INVALID_SESSION') { state.abort = 'session'; break; }
+      if (res.code === 'NO_ACCESS') { state.abort = 'access'; break; }
       if (!res.retryable) break;
     }
     item.status = 'failed';
     item.error = (last && last.message) || 'Gagal';
     item.failedRuns++;
     renderAll();
-    if (last && FATAL_CODES.indexOf(last.code) >= 0) {
-      showError('Kategori tidak valid', last.message || 'Scan ulang QR Code resmi.');
-      return;
-    }
-    if (item.failedRuns >= REPORT_AFTER_FAILED_RUNS && !item.reported && last && last.code !== 'INVALID_PIC') {
+    if (item.failedRuns >= REPORT_AFTER_FAILED_RUNS && !item.reported && last && !state.abort) {
       item.reported = true;
       postJson({
-        action: 'reportFailure', category: state.category, pic: state.pic, uploadId: item.id,
+        action: 'reportFailure', token: state.token, category: state.category, uploadId: item.id,
         deviceId: state.deviceId, fileName: item.name,
         attempts: item.failedRuns * (CFG.AUTO_RETRIES + 1), error: item.error
       });
@@ -445,10 +451,10 @@
       return onlyFailed ? it.status === 'failed' : (it.status === 'queued' || it.status === 'failed');
     });
     if (!targets.length) return;
-    if (!state.pic) {
-      toast('Pilih nama PIC terlebih dahulu.', 'bad');
-      $('picSelect').parentNode.classList.add('attention');
-      $('picSelect').focus();
+    if (!state.category) {
+      toast('Pilih jenis laporan terlebih dahulu.', 'bad');
+      $('categorySelect').parentNode.classList.add('attention');
+      $('categorySelect').focus();
       return;
     }
     if (!navigator.onLine) toast('Perangkat sedang offline. Upload tetap dicoba.', 'bad');
@@ -476,19 +482,24 @@
     await Promise.all(workers);
     state.running = false;
     renderAll();
-    if (state.abort === 'pic') {
-      toast('Nama PIC "' + state.pic + '" tidak lagi terdaftar. Pilih nama lagi lalu ulangi.', 'bad');
-      state.pic = '';
-      await ping();
+    if (state.abort === 'session') {
+      clearSession();
+      showLogin('Sesi berakhir. Login kembali, lalu tekan Upload untuk melanjutkan. Foto di antrean tetap aman.');
+      return;
+    }
+    if (state.abort === 'access') {
+      toast('Jenis laporan "' + state.category + '" tidak lagi tersedia untuk akun ini. Pilih jenis laporan lain lalu ulangi.', 'bad');
+      state.category = '';
+      await refreshMe();
       showResults();
       return;
     }
-    if (!state.abort) showResults();
+    showResults();
   }
 
   async function restoreQueue() {
     var records = await db.all();
-    var mine = (records || []).filter(function (r) { return r.category === state.category && r.blob; });
+    var mine = (records || []).filter(function (r) { return r.blob; });
     if (!mine.length) return;
     mine.sort(function (a, b) { return a.addedAt - b.addedAt; });
     mine.forEach(function (r) {
@@ -497,36 +508,24 @@
         status: 'queued', stage: 'Menunggu', error: '', failedRuns: 0, reported: false
       });
     });
-    $('restoredNotice').textContent = mine.length + ' foto dari sesi sebelumnya belum ter-upload dan sudah dipulihkan ke antrean. Tekan Upload untuk melanjutkan.';
+    $('restoredNotice').textContent = mine.length + ' foto dari sesi sebelumnya belum ter-upload dan sudah dipulihkan ke antrean. Pastikan jenis laporannya benar, lalu tekan Upload.';
     $('restoredNotice').hidden = false;
     renderAll();
   }
 
   // ---------- init ----------
   function init() {
-    var params = new URLSearchParams(location.search);
-    var category = params.get('category');
-    if (!category || CFG.CATEGORIES.indexOf(category) < 0) {
-      $('categoryName').textContent = '—';
-      showError('Kategori tidak valid', 'Link tidak memiliki kategori yang benar. Scan ulang QR Code resmi.');
-      return;
-    }
-    state.category = category;
-    $('categoryName').textContent = category;
-    document.title = category + ' · DSS Photo Repository';
-
     if (!CFG.API_URL || CFG.API_URL.indexOf('PASTE_') === 0) {
       showError('Belum dikonfigurasi', 'URL backend belum diisi di config.js. Hubungi admin.');
       return;
     }
     state.deviceId = getDeviceId();
-    $('uploader').hidden = false;
-    $('actionbar').hidden = false;
-
+    $('loginForm').addEventListener('submit', doLogin);
+    $('logoutBtn').addEventListener('click', doLogout);
+    $('categorySelect').addEventListener('change', onCategoryChange);
     $('cameraInput').addEventListener('change', function (e) { addFiles(e.target.files); e.target.value = ''; });
     $('galleryInput').addEventListener('change', function (e) { addFiles(e.target.files); e.target.value = ''; });
     $('uploadBtn').addEventListener('click', function () { startUpload(false); });
-    $('picSelect').addEventListener('change', onPicChange);
     $('retryBtn').addEventListener('click', function () { startUpload(true); });
     $('doneBtn').addEventListener('click', function () {
       state.items.filter(function (it) { return it.status === 'done'; }).forEach(removeItem);
@@ -554,7 +553,9 @@
 
     renderAll();
     restoreQueue();
-    ping();
+    state.token = window.DSS.session.load();
+    if (state.token) refreshMe();
+    else showLogin();
   }
 
   init();

@@ -10,31 +10,46 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">DSS Photo Repository</div>
+    <div class="topbar-row">
+      <div class="brand">DSS Photo Repository</div>
+      <div class="user-box" id="userBox" hidden>
+        <span id="userName"></span>
+        <a href="admin.html" class="topbar-link" id="adminLink" hidden>Admin</a>
+        <button type="button" class="topbar-link" id="logoutBtn">Keluar</button>
+      </div>
+    </div>
   </header>
 
   <main class="container">
-    <section class="card category-card" id="categoryCard">
-      <div class="label">Kategori</div>
-      <h1 id="categoryName">Memuat…</h1>
-      <p class="hint" id="instruction">Ambil atau pilih foto, periksa pratinjau, lalu tekan <strong>Upload Foto</strong>. Pilih nama Anda terlebih dahulu. Waktu foto, kategori, dan nama PIC ditambahkan otomatis di bagian bawah foto.</p>
+    <section class="card login-card" id="loginCard" hidden>
+      <h1>Masuk</h1>
+      <p class="hint">Gunakan akun yang dibuat oleh superadmin.</p>
+      <form id="loginForm" class="form" autocomplete="on">
+        <label>Username
+          <input type="text" id="loginUser" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <label>Password
+          <input type="password" id="loginPass" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="btn btn-primary" id="loginBtn">Masuk</button>
+        <p class="form-error" id="loginError" role="alert"></p>
+      </form>
     </section>
 
     <section class="card error-card" id="errorCard" hidden>
-      <h2 id="errorTitle">Link tidak valid</h2>
-      <p id="errorText">Scan ulang QR Code resmi.</p>
+      <h2 id="errorTitle">Terjadi kesalahan</h2>
+      <p id="errorText"></p>
     </section>
 
     <section id="uploader" hidden>
-      <div class="notice" id="restoredNotice" hidden></div>
-
-      <div class="card pic-card">
-        <label class="label" for="picSelect">Nama PIC</label>
-        <select id="picSelect" disabled>
-          <option value="">Memuat daftar nama…</option>
-        </select>
-        <p class="hint" id="picHint"></p>
+      <div class="card category-card">
+        <label class="label" for="categorySelect">Jenis laporan</label>
+        <select id="categorySelect"></select>
+        <p class="hint" id="categoryHint"></p>
+        <p class="hint" id="instruction">Ambil atau pilih foto, periksa pratinjau, lalu tekan <strong>Upload Foto</strong>. Waktu foto, jenis laporan, dan nama Anda ditambahkan otomatis di bagian bawah foto.</p>
       </div>
+
+      <div class="notice" id="restoredNotice" hidden></div>
 
       <div class="pick-buttons">
         <label class="btn btn-primary" id="cameraLabel">
@@ -89,6 +104,7 @@
   </div>
 
   <script src="config.js"></script>
+  <script src="common.js"></script>
   <script src="photo-processor.js"></script>
   <script src="app.js"></script>
 </body>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Superadmin · DSS Photo Repository</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="admin">
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">DSS Photo Repository · Superadmin</div>
+      <div class="user-box" id="userBox" hidden>
+        <span id="userName"></span>
+        <a href="./" class="topbar-link">Upload</a>
+        <button type="button" class="topbar-link" id="logoutBtn">Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card login-card" id="loginCard" hidden>
+      <h1>Masuk superadmin</h1>
+      <p class="hint">Hanya akun dengan role superadmin yang dapat membuka halaman ini.</p>
+      <form id="loginForm" class="form" autocomplete="on">
+        <label>Username
+          <input type="text" id="loginUser" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <label>Password
+          <input type="password" id="loginPass" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="btn btn-primary" id="loginBtn">Masuk</button>
+        <p class="form-error" id="loginError" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="panel" hidden>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="users" role="tab">Akun</button>
+        <button type="button" class="tab" data-tab="categories" role="tab">Jenis Laporan</button>
+      </div>
+
+      <div id="tab-users">
+        <div class="section-head">
+          <p class="hint">Petugas login dengan akun ini lalu memilih jenis laporan sesuai aksesnya.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="addUserBtn">+ Tambah akun</button>
+        </div>
+        <ul class="rows" id="userList"></ul>
+      </div>
+
+      <div id="tab-categories" hidden>
+        <div class="section-head">
+          <p class="hint">Menambah jenis laporan otomatis membuat foldernya di Google Drive.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="addCategoryBtn">+ Tambah jenis laporan</button>
+        </div>
+        <ul class="rows" id="categoryList"></ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- Form akun -->
+  <div class="modal" id="userModal" hidden>
+    <form class="modal-box form" id="userForm" role="dialog" aria-modal="true" aria-labelledby="userFormTitle">
+      <h3 id="userFormTitle">Tambah akun</h3>
+      <label>Username
+        <input type="text" id="fUsername" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <label>Nama (tercetak di foto)
+        <input type="text" id="fName" required>
+      </label>
+      <label>Role
+        <select id="fRole">
+          <option value="user">Petugas (upload foto)</option>
+          <option value="superadmin">Superadmin (upload + kelola sistem)</option>
+        </select>
+      </label>
+      <label><span id="fPasswordLabel">Password</span>
+        <input type="password" id="fPassword" autocomplete="new-password">
+      </label>
+      <fieldset class="access" id="fAccess">
+        <legend>Akses jenis laporan</legend>
+        <label class="check"><input type="radio" name="accessMode" value="all" checked> Semua jenis laporan</label>
+        <label class="check"><input type="radio" name="accessMode" value="some"> Pilih jenis laporan:</label>
+        <div class="check-list" id="fCategoryChecks"></div>
+      </fieldset>
+      <label class="check"><input type="checkbox" id="fActive" checked> Akun aktif</label>
+      <p class="form-error" id="userFormError" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="userCancel">Batal</button>
+        <button type="submit" class="btn btn-primary" id="userSave">Simpan</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Form jenis laporan -->
+  <div class="modal" id="categoryModal" hidden>
+    <form class="modal-box form" id="categoryForm" role="dialog" aria-modal="true" aria-labelledby="categoryFormTitle">
+      <h3 id="categoryFormTitle">Tambah jenis laporan</h3>
+      <label>Nama jenis laporan (juga nama folder di Drive)
+        <input type="text" id="cName" maxlength="40" required>
+      </label>
+      <label class="check"><input type="checkbox" id="cActive" checked> Aktif (bisa dipilih petugas)</label>
+      <p class="form-error" id="categoryFormError" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="categoryCancel">Batal</button>
+        <button type="submit" class="btn btn-primary" id="categorySave">Simpan</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="assertive"></div>
+
+  <div class="modal" id="modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h3 id="modalTitle"></h3>
+      <p id="modalText"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="modalCancel">Batal</button>
+        <button type="button" class="btn btn-primary" id="modalOk">Ya</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
