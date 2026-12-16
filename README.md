@@ -7,7 +7,7 @@ Backend: [dss-photo-repository-backend](https://github.com/adminsystemgaspi/dss-
 index.html   Struktur halaman
 style.css    Tampilan mobile-first
 app.js       Login petugas, pilih jenis laporan, antrean, pratinjau, upload, retry
-admin.html   Halaman superadmin (akun & jenis laporan)
+admin.html   Halaman superadmin (akun, jenis laporan, hapus foto)
 admin.js     Logika halaman superadmin
 common.js    Fungsi bersama: komunikasi backend, sesi login, toast, dialog
 photo-processor.js  Timestamp + kompresi foto di perangkat sebelum upload
@@ -21,7 +21,7 @@ config.js    ⚙️  API_URL Apps Script + batas (tanpa rahasia)
 |---|---|---|
 | Upload | `https://adminsystemgaspi.github.io/dss-photo-repository/` | Petugas: login, pilih jenis laporan, upload |
 | Upload + jenis laporan terpilih | `…/?category=DCS` (dst.) | Link QR per lokasi; jenis laporan langsung terpilih |
-| Superadmin | `https://adminsystemgaspi.github.io/dss-photo-repository/admin.html` | Kelola akun, akses, jenis laporan |
+| Superadmin | `https://adminsystemgaspi.github.io/dss-photo-repository/admin.html` | Kelola akun, akses, jenis laporan, hapus foto |
 
 Petugas login sekali (sesi 12 jam), lalu memilih jenis laporan dari dropdown yang hanya berisi jenis laporan yang
 diizinkan untuk akunnya. Link QR lama (`?category=…`) tetap berfungsi. Semua pemeriksaan akses dilakukan di backend.

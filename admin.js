@@ -83,7 +83,9 @@
     document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.dataset.tab === name); });
     $('tab-users').hidden = name !== 'users';
     $('tab-categories').hidden = name !== 'categories';
+    $('tab-photos').hidden = name !== 'photos';
     if (name === 'categories') loadCategories();
+    if (name === 'photos') preparePhotoTab();
   }
 
   // ---------------------------------------------------------------- akun
@@ -290,6 +292,96 @@
     toast(res.message, 'ok');
   }
 
+  // ---------------------------------------------------------------- hapus foto
+
+  var lastPreview = null; // filter yang terakhir dicek; hapus hanya boleh untuk filter ini
+
+  async function preparePhotoTab() {
+    if (!state.categories.length) {
+      var res = await admin('listCategories');
+      if (res.ok) state.categories = res.categories;
+    }
+    var sel = $('dCategory');
+    var current = sel.value;
+    sel.innerHTML = '';
+    sel.appendChild(new Option('Semua jenis laporan', '*'));
+    state.categories.forEach(function (c) { sel.appendChild(new Option(c.name + (c.active ? '' : ' (nonaktif)'), c.name)); });
+    sel.value = current || '*';
+    if (!$('dTo').value) {
+      var d = new Date();
+      $('dTo').value = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    }
+  }
+
+  function deleteFilter() {
+    return { category: $('dCategory').value, from: $('dFrom').value, to: $('dTo').value, includeUnprocessed: $('dUnprocessed').checked };
+  }
+
+  function resetPreview() {
+    lastPreview = null;
+    $('deleteResult').hidden = true;
+  }
+
+  function fmtDate(iso) { var p = iso.split('-'); return p[2] + '-' + p[1] + '-' + p[0]; }
+
+  async function previewDelete(ev) {
+    ev.preventDefault();
+    $('deleteError').textContent = '';
+    var f = deleteFilter();
+    busy($('dPreview'), true, 'Menghitung…');
+    var res = await admin('previewDelete', f);
+    busy($('dPreview'), false);
+    if (!res.ok) { $('deleteError').textContent = res.message; resetPreview(); return; }
+    lastPreview = f;
+    f.total = res.deletable;
+    var label = (f.category === '*' ? 'semua jenis laporan' : f.category) + ', ' + fmtDate(f.from) + ' s.d. ' + fmtDate(f.to);
+    $('dSummary').textContent = 'Ditemukan ' + res.matched + ' foto (' + label + ').';
+    var list = $('dByStatus');
+    list.innerHTML = '';
+    [['Processed', 'sudah dianalisis Claude'], ['Pending', 'belum masuk antrean analisis'],
+      ['Processing', 'sedang menunggu analisis'], ['Failed', 'gagal dianalisis']].forEach(function (s) {
+      if (res.byStatus[s[0]]) list.appendChild(el('li', null, res.byStatus[s[0]] + ' foto ' + s[1]));
+    });
+    var skipped = res.matched - res.deletable;
+    $('dNote').textContent = skipped ? skipped + ' foto yang belum dianalisis tidak ikut dihapus (centang opsi di atas bila ingin ikut dihapus).' : '';
+    $('dDelete').textContent = 'Hapus ' + res.deletable + ' foto permanen (' + (res.deletableBytes / 1048576).toFixed(1) + ' MB)';
+    $('dDelete').disabled = res.deletable === 0;
+    $('dProgressWrap').hidden = true;
+    $('dProgressText').textContent = '';
+    $('deleteResult').hidden = false;
+  }
+
+  async function runDelete() {
+    if (!lastPreview) return;
+    var f = lastPreview;
+    var total = f.total;
+    var ok = await window.DSS.confirm('Hapus ' + total + ' foto permanen?',
+      'Foto dihapus dari Google Drive dan TIDAK BISA dikembalikan. Pastikan laporan yang membutuhkan foto ini sudah selesai.', 'Hapus permanen');
+    if (!ok) return;
+    $('dDelete').disabled = true;
+    $('dPreview').disabled = true;
+    $('dProgressWrap').hidden = false;
+    var done = 0, failed = 0, res;
+    do {
+      $('dProgressText').textContent = 'Menghapus… ' + done + ' / ' + total;
+      $('dProgress').style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+      res = await admin('deletePhotos', f);
+      if (!res.ok) break;
+      done += res.deleted;
+      failed += res.failed;
+    } while (res.remaining > 0 && res.deleted > 0);
+    $('dProgress').style.width = '100%';
+    $('dPreview').disabled = false;
+    if (!res.ok) {
+      $('dProgressText').textContent = 'Terhenti: ' + res.message + ' (' + done + ' foto sudah terhapus).';
+      toast(res.message, 'bad');
+    } else {
+      $('dProgressText').textContent = done + ' foto terhapus' + (failed ? ', ' + failed + ' gagal (lihat kolom Error Message di Upload Log).' : '.');
+      toast(done + ' foto terhapus.', failed ? 'bad' : 'ok');
+    }
+    lastPreview = null;
+  }
+
   // ---------------------------------------------------------------- init
 
   function init() {
@@ -303,6 +395,9 @@
     $('addCategoryBtn').onclick = function () { openCategoryForm(null); };
     $('categoryCancel').onclick = function () { $('categoryModal').hidden = true; };
     $('categoryForm').addEventListener('submit', saveCategory);
+    $('deleteForm').addEventListener('submit', previewDelete);
+    ['dCategory', 'dFrom', 'dTo', 'dUnprocessed'].forEach(function (id) { $(id).addEventListener('change', resetPreview); });
+    $('dDelete').addEventListener('click', runDelete);
 
     state.token = window.DSS.session.load();
     if (!state.token) { showLogin(); return; }

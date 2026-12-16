@@ -40,6 +40,7 @@
       <div class="tabs" role="tablist">
         <button type="button" class="tab active" data-tab="users" role="tab">Akun</button>
         <button type="button" class="tab" data-tab="categories" role="tab">Jenis Laporan</button>
+        <button type="button" class="tab" data-tab="photos" role="tab">Hapus Foto</button>
       </div>
 
       <div id="tab-users">
@@ -56,6 +57,34 @@
           <button type="button" class="btn btn-primary btn-sm" id="addCategoryBtn">+ Tambah jenis laporan</button>
         </div>
         <ul class="rows" id="categoryList"></ul>
+      </div>
+
+      <div id="tab-photos" hidden>
+        <p class="hint">Hapus foto di luar retensi otomatis 7 hari. Foto dihapus <strong>permanen</strong> dari Google Drive dan tidak bisa dikembalikan; setiap penghapusan dicatat di Cleanup Log.</p>
+        <form class="card form" id="deleteForm">
+          <label>Jenis laporan
+            <select id="dCategory"></select>
+          </label>
+          <div class="date-row">
+            <label>Dari tanggal upload
+              <input type="date" id="dFrom" required>
+            </label>
+            <label>Sampai tanggal
+              <input type="date" id="dTo" required>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" id="dUnprocessed"> Ikut hapus foto yang <strong>belum dianalisis</strong> Claude (Pending / Processing / Failed)</label>
+          <button type="submit" class="btn btn-secondary" id="dPreview">Cek jumlah foto</button>
+          <p class="form-error" id="deleteError" role="alert"></p>
+        </form>
+        <div class="card" id="deleteResult" hidden>
+          <p id="dSummary"></p>
+          <ul class="status-list" id="dByStatus"></ul>
+          <p class="hint" id="dNote"></p>
+          <button type="button" class="btn btn-primary btn-danger" id="dDelete">Hapus</button>
+          <div class="progress" id="dProgressWrap" hidden><div class="progress-bar" id="dProgress"></div></div>
+          <p class="hint" id="dProgressText"></p>
+        </div>
       </div>
     </section>
   </main>
