@@ -47,32 +47,47 @@
     </section>
 
     <section id="uploader" hidden>
-      <div class="card category-card">
-        <label class="label" for="categorySelect">Jenis laporan</label>
-        <select id="categorySelect"></select>
-        <p class="hint" id="categoryHint"></p>
-        <p class="hint" id="instruction">Ambil atau pilih foto, periksa pratinjau, lalu tekan <strong>Upload Foto</strong>. Waktu foto, jenis laporan, dan nama Anda ditambahkan otomatis di bagian bawah foto.</p>
-      </div>
+      <p class="hint intro" id="instruction">Pilih jenis laporan, ambil atau pilih foto, lalu tekan <strong>Upload</strong>. Ada beberapa cabang? Tekan <strong>+ Tambah kelompok</strong> — semua kelompok terkirim sekaligus. Waktu foto, jenis laporan, dan nama Anda ditambahkan otomatis di bagian bawah foto.</p>
+      <p class="hint" id="categoryHint"></p>
 
       <div class="notice" id="restoredNotice" hidden></div>
 
-      <div class="pick-buttons">
-        <label class="btn btn-primary" id="cameraLabel">
-          <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg> Ambil Foto
-        </label>
-        <label class="btn btn-secondary" id="galleryLabel">
-          <input type="file" id="galleryInput" accept="image/*" multiple hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg> Pilih dari Galeri
-        </label>
-      </div>
+      <div id="groups"></div>
+
+      <button type="button" class="btn btn-ghost add-group" id="addGroupBtn">+ Tambah kelompok (cabang lain)</button>
 
       <div class="queue-header">
         <span id="queueCount">Belum ada foto</span>
         <button type="button" class="link-btn" id="clearBtn" hidden>Hapus semua</button>
       </div>
 
-      <ul class="grid" id="grid" aria-live="polite"></ul>
+      <template id="groupTpl">
+        <div class="card category-card group">
+          <div class="group-head">
+            <label class="label g-label">Jenis laporan</label>
+            <button type="button" class="link-btn g-remove">Hapus kelompok</button>
+          </div>
+          <select class="g-target"></select>
+          <div class="g-custom-wrap" hidden>
+            <label class="label g-custom-label">Nama cabang</label>
+            <input type="text" class="g-custom" maxlength="40" autocomplete="off" placeholder="Ketik nama cabang">
+            <datalist class="g-sugg"></datalist>
+            <p class="hint">Pilih dari saran bila sudah pernah dipakai, agar nama folder tidak berbeda-beda.</p>
+          </div>
+          <div class="pick-buttons">
+            <label class="btn btn-primary">
+              <input type="file" class="g-camera" accept="image/*" capture="environment" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></svg> Ambil Foto
+            </label>
+            <label class="btn btn-secondary">
+              <input type="file" class="g-gallery" accept="image/*" multiple hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg> Galeri
+            </label>
+          </div>
+          <p class="g-count hint"></p>
+          <ul class="grid g-grid" aria-live="polite"></ul>
+        </div>
+      </template>
 
       <section class="card result-card" id="resultCard" hidden>
         <div class="result-row">

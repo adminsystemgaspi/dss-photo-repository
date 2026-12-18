@@ -81,7 +81,7 @@ Sebelum dikirim, setiap foto diolah di HP:
 5. Uji gagal: aktifkan **mode pesawat** di tengah upload → foto yang sedang dikirim gagal → matikan mode pesawat →
    **Ulangi yang gagal** → semua tersimpan, tanpa duplikat di Drive.
 6. Uji pemulihan: pilih foto, tutup tab sebelum upload, buka link lagi → foto muncul kembali di antrean.
-7. Cek Drive: `Kategori/DD-MM-YYYY/HH.00/Photos/` berisi foto dengan pita timestamp di bawahnya, ukuran ≤ 2 MB;
+7. Cek Drive: `Jenis/DD-MM-YYYY/HH.00/[Cabang 2]/` berisi foto dengan pita timestamp di bawahnya, ukuran ≤ 2 MB;
    cek Upload Log di spreadsheet.
 8. Uji link salah: ubah `category=` menjadi nilai lain → muncul pesan error, tombol upload tidak ada.
 

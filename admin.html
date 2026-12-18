@@ -139,6 +139,19 @@
         <input type="text" id="cName" maxlength="40" required>
       </label>
       <label class="check"><input type="checkbox" id="cActive" checked> Aktif (bisa dipilih petugas)</label>
+      <div id="cSettings">
+        <fieldset class="access">
+          <legend>Cabang diisi oleh</legend>
+          <label class="check"><input type="radio" name="cFillBy" value="superadmin" checked> Superadmin — petugas memilih dari daftar cabang</label>
+          <label class="check"><input type="radio" name="cFillBy" value="petugas"> Petugas — mengetik sendiri nama cabang saat upload</label>
+        </fieldset>
+        <fieldset class="access">
+          <legend>Cabang disimpan sebagai</legend>
+          <label class="check"><input type="radio" name="cStoreAs" value="folder" checked> Folder — Jenis › Tanggal › Jam › <b>Cabang</b> › foto</label>
+          <label class="check"><input type="radio" name="cStoreAs" value="file"> Langsung file — Jenis › Tanggal › Jam › foto (cabang hanya di nama file)</label>
+        </fieldset>
+        <p class="hint">Sub-cabang (tingkat 3) selalu hanya tercantum di nama file. Perubahan berlaku untuk foto berikutnya; foto lama tidak dipindah.</p>
+      </div>
       <p class="form-error" id="categoryFormError" role="alert"></p>
       <div class="modal-actions">
         <button type="button" class="btn btn-ghost" id="categoryCancel">Batal</button>

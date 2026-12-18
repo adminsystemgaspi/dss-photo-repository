@@ -78,7 +78,22 @@ body {
 .category-card select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 .category-card .hint { margin-top: 8px; }
 .category-card .hint:empty { display: none; }
-.category-card.attention select { border-color: var(--bad); }
+.category-card.attention select, .category-card.attention .g-custom { border-color: var(--bad); }
+.category-card input.g-custom {
+  width: 100%; min-height: 48px; padding: 10px 12px; box-sizing: border-box;
+  font: inherit; font-size: 16px; border: 1px solid var(--border); border-radius: 10px;
+}
+.g-custom-wrap { margin-top: 12px; }
+.group .pick-buttons { margin: 12px 0 0; }
+.group .grid { margin: 12px 0 0; }
+.group .grid:empty { display: none; }
+.group-head { display: flex; justify-content: space-between; align-items: baseline; }
+.group-head .link-btn { padding: 0; }
+.g-count:empty { display: none; }
+.g-count { margin: 8px 0 0; }
+.intro { margin: 0 0 8px; }
+#categoryHint:empty { display: none; }
+.add-group { width: 100%; margin-bottom: var(--space); border-style: dashed; }
 
 .pick-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: var(--space); }
 

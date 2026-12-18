@@ -245,16 +245,20 @@
       badges.appendChild(el('span', 'badge', c.depth === 1 ? 'Jenis laporan' : (c.depth === 2 ? 'Cabang' : 'Sub-cabang')));
       badges.appendChild(el('span', 'badge ' + (c.active ? 'badge-ok' : 'badge-off'),
         c.active ? 'Aktif' : (c.ownActive ? 'Nonaktif (induk nonaktif)' : 'Nonaktif')));
-      if (c.active && c.leaf) badges.appendChild(el('span', 'badge badge-strong', 'Bisa dipilih petugas'));
+      if (c.uploadable) badges.appendChild(el('span', 'badge badge-strong', 'Bisa dipilih petugas'));
       main.appendChild(badges);
-      var link = el('a', 'row-sub', 'Buka folder di Google Drive');
-      link.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(c.folderId);
-      link.target = '_blank';
-      link.rel = 'noopener';
-      main.appendChild(link);
+      if (c.depth === 1) {
+        main.appendChild(el('div', 'row-sub', 'Cabang diisi ' + (c.fillBy === 'petugas' ? 'petugas (diketik)' : 'superadmin (daftar)') +
+          ' · disimpan sebagai ' + (c.storeAs === 'file' ? 'nama file' : 'folder')));
+        var link = el('a', 'row-sub', 'Buka folder di Google Drive');
+        link.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(c.folderId);
+        link.target = '_blank';
+        link.rel = 'noopener';
+        main.appendChild(link);
+      }
       li.appendChild(main);
       var actions = el('div', 'row-actions');
-      if (c.depth < state.maxDepth) {
+      if (c.depth < state.maxDepth && c.fillBy !== 'petugas') {
         var addSub = el('button', 'btn btn-ghost btn-sm', '+ Cabang');
         addSub.type = 'button';
         addSub.onclick = function () { openCategoryForm(null, c); };
@@ -273,13 +277,25 @@
     });
   }
 
+  function setRadio(name, value) {
+    document.querySelectorAll('input[name="' + name + '"]').forEach(function (r) { r.checked = r.value === value; });
+  }
+  function getRadio(name) {
+    var r = document.querySelector('input[name="' + name + '"]:checked');
+    return r ? r.value : '';
+  }
+
   /** c = jenis/cabang yang diubah; parent = induk untuk cabang baru (null = jenis laporan utama). */
   function openCategoryForm(c, parent) {
     state.editingCategory = c || null;
     state.categoryParent = parent || null;
     $('categoryFormTitle').textContent = c ? 'Ubah ' + c.path.split('/').join(' › ')
       : (parent ? 'Tambah cabang di ' + parent.path.split('/').join(' › ') : 'Tambah jenis laporan');
-    $('cNameLabel').textContent = parent || (c && c.depth > 1) ? 'Nama cabang (juga nama folder di Drive)' : 'Nama jenis laporan (juga nama folder di Drive)';
+    var isTop = !(parent || (c && c.depth > 1));
+    $('cNameLabel').textContent = isTop ? 'Nama jenis laporan (juga nama folder di Drive)' : 'Nama cabang';
+    $('cSettings').hidden = !isTop;
+    setRadio('cFillBy', c && c.fillBy === 'petugas' ? 'petugas' : 'superadmin');
+    setRadio('cStoreAs', c && c.storeAs === 'file' ? 'file' : 'folder');
     $('cName').value = c ? c.name : '';
     $('cActive').checked = c ? c.ownActive : true;
     $('categoryFormError').textContent = '';
@@ -291,7 +307,8 @@
     ev.preventDefault();
     var c = state.editingCategory, parent = state.categoryParent;
     var data = { name: $('cName').value.trim(), active: $('cActive').checked,
-      originalPath: c ? c.path : undefined, parentPath: parent ? parent.path : undefined };
+      originalPath: c ? c.path : undefined, parentPath: parent ? parent.path : undefined,
+      fillBy: getRadio('cFillBy'), storeAs: getRadio('cStoreAs') };
     busy($('categorySave'), true, c ? 'Menyimpan…' : 'Membuat folder…');
     var res = await admin('saveCategory', data);
     busy($('categorySave'), false);

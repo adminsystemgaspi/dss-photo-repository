@@ -28,8 +28,9 @@
   var state = {
     token: null,
     user: null,          // { username, name, role }
-    categories: [],      // jenis laporan yang boleh dipilih akun ini
-    category: '',        // jenis laporan terpilih
+    categories: [],      // jalur jenis laporan yang boleh dipilih akun ini
+    customBranch: {},    // { jenis utama: [saran nama cabang] } untuk jenis yang cabangnya diketik petugas
+    groups: [],          // kelompok foto: { id, target, custom, el }
     deviceId: null,
     items: [],
     running: false,
@@ -97,6 +98,134 @@
     $('instruction').hidden = true;
   }
 
+  // ---------- kelompok foto (satu kelompok = satu jenis laporan/cabang) ----------
+  var NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 &()._-]{1,39}$/;
+
+  function groupById(id) { return state.groups.filter(function (g) { return g.id === id; })[0]; }
+  function needsCustom(g) { return !!g.target && Object.prototype.hasOwnProperty.call(state.customBranch, g.target); }
+  function cleanCustom(text) { return String(text || '').trim().replace(/\s+/g, ' '); }
+  function groupReady(g) {
+    return !!g.target && state.categories.indexOf(g.target) >= 0 && (!needsCustom(g) || NAME_RE.test(cleanCustom(g.custom)));
+  }
+  /** Label lengkap untuk pita timestamp & pesan: "Logistic Report › B 1234 XY" */
+  function groupLabel(g) {
+    return displayCategory(g.target) + (needsCustom(g) && cleanCustom(g.custom) ? ' › ' + cleanCustom(g.custom) : '');
+  }
+  function groupItems(g) { return state.items.filter(function (it) { return it.groupId === g.id; }); }
+
+  function addGroup(target, custom, id) {
+    var g = { id: id || uuid(), target: target || '', custom: custom || '' };
+    var el = document.importNode($('groupTpl').content, true).firstElementChild;
+    g.el = el;
+    var n = state.groups.length;
+    if (n === 0) { // id untuk kelompok pertama (label & pengujian)
+      el.querySelector('.g-target').id = 'categorySelect';
+      el.querySelector('.g-camera').id = 'cameraInput';
+      el.querySelector('.g-gallery').id = 'galleryInput';
+      el.querySelector('.g-grid').id = 'grid';
+    }
+    var sel = el.querySelector('.g-target');
+    var input = el.querySelector('.g-custom');
+    var listId = 'sugg-' + g.id;
+    el.querySelector('.g-sugg').id = listId;
+    input.setAttribute('list', listId);
+    sel.id = sel.id || 'sel-' + g.id;
+    input.id = 'custom-' + g.id;
+    el.querySelector('.g-label').setAttribute('for', sel.id);
+    el.querySelector('.g-custom-label').setAttribute('for', input.id);
+    input.value = g.custom;
+    sel.addEventListener('change', function () {
+      g.target = sel.value;
+      if (state.groups[0] === g) store.set('dss_last_category', g.target);
+      onGroupChange(g);
+    });
+    input.addEventListener('input', function () { g.custom = input.value; onGroupChange(g); });
+    input.addEventListener('blur', function () { input.value = g.custom = cleanCustom(input.value); });
+    el.querySelector('.g-camera').addEventListener('change', function (e) { addFiles(e.target.files, g); e.target.value = ''; });
+    el.querySelector('.g-gallery').addEventListener('change', function (e) { addFiles(e.target.files, g); e.target.value = ''; });
+    el.querySelector('.g-remove').addEventListener('click', function () { removeGroup(g); });
+    state.groups.push(g);
+    $('groups').appendChild(el);
+    fillGroupSelect(g);
+    return g;
+  }
+
+  async function removeGroup(g) {
+    if (state.running || state.groups.length < 2) return;
+    var pending = groupItems(g).filter(function (it) { return it.status !== 'done'; }).length;
+    if (pending) {
+      var ok = await confirmModal('Hapus kelompok ini?', pending + ' foto yang belum ter-upload di kelompok ini ikut dihapus dari antrean.', 'Hapus');
+      if (!ok) return;
+    }
+    groupItems(g).forEach(removeItem);
+    state.groups = state.groups.filter(function (x) { return x !== g; });
+    g.el.remove();
+    renderAll();
+  }
+
+  function onGroupChange(g) {
+    g.el.classList.remove('attention');
+    renderGroup(g);
+    // Foto yang belum terkirim diproses ulang agar label di pita timestamp ikut berubah.
+    groupItems(g).forEach(function (it) { if (it.status !== 'done') { it.prepared = null; persist(it); } });
+    if (state.groups[0] === g) document.title = (g.target ? groupLabel(g) + ' · ' : '') + 'DSS Photo Repository';
+    renderAll();
+  }
+
+  /** Isi pilihan jenis laporan, dikelompokkan per jenis utama. Nilai = jalur ("DCS/Area Produksi/Line 1"). */
+  function fillGroupSelect(g) {
+    var sel = g.el.querySelector('.g-target');
+    sel.innerHTML = '';
+    var placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = state.categories.length ? '— Pilih jenis laporan —' : (state.user ? 'Belum ada jenis laporan untuk akun ini' : '—');
+    sel.appendChild(placeholder);
+    var optgroups = {};
+    state.categories.forEach(function (path) {
+      var parts = path.split('/');
+      var o = document.createElement('option');
+      o.value = path;
+      if (parts.length === 1) { o.textContent = path + (state.customBranch[path] ? ' (ketik nama cabang)' : ''); sel.appendChild(o); return; }
+      o.textContent = parts.slice(1).join(' › ');
+      if (!optgroups[parts[0]]) {
+        optgroups[parts[0]] = document.createElement('optgroup');
+        optgroups[parts[0]].label = parts[0];
+        sel.appendChild(optgroups[parts[0]]);
+      }
+      optgroups[parts[0]].appendChild(o);
+    });
+    if (state.user && state.categories.indexOf(g.target) < 0) g.target = '';
+    sel.value = g.target;
+    renderGroup(g);
+  }
+
+  function renderGroup(g) {
+    var el = g.el;
+    var custom = needsCustom(g);
+    el.querySelector('.g-custom-wrap').hidden = !custom;
+    if (custom) {
+      el.querySelector('.g-custom-label').textContent = 'Nama cabang ' + g.target;
+      var dl = el.querySelector('.g-sugg');
+      dl.innerHTML = '';
+      (state.customBranch[g.target] || []).forEach(function (name) {
+        var o = document.createElement('option'); o.value = name; dl.appendChild(o);
+      });
+    }
+    el.querySelector('.g-label').textContent = state.groups.length > 1 ? 'Kelompok ' + (state.groups.indexOf(g) + 1) + ' · Jenis laporan' : 'Jenis laporan';
+    el.querySelector('.g-remove').hidden = state.groups.length < 2 || state.running;
+    el.querySelector('.g-target').disabled = state.running || !state.categories.length;
+    el.querySelector('.g-custom').disabled = state.running;
+    var items = groupItems(g);
+    var done = items.filter(function (it) { return it.status === 'done'; }).length;
+    el.querySelector('.g-count').textContent = items.length ? items.length + ' foto' + (done ? ' · ' + done + ' tersimpan' : '') : '';
+  }
+
+  function persist(item) {
+    var g = groupById(item.groupId) || {};
+    db.put({ id: item.id, groupId: item.groupId, category: g.target || '', custom: g.custom || '', blob: item.blob,
+      name: item.name, mime: item.mime, size: item.size, lastModified: item.lastModified, addedAt: item.addedAt });
+  }
+
   // ---------- IndexedDB (antrean tahan reload) ----------
   var db = (function () {
     var dbPromise = null;
@@ -130,7 +259,7 @@
   })();
 
   // ---------- antrean ----------
-  function addFiles(fileList) {
+  function addFiles(fileList, group) {
     var rejected = [];
     var added = 0;
     Array.prototype.forEach.call(fileList, function (file) {
@@ -139,15 +268,15 @@
       if (!file.size) { rejected.push(file.name + ' (file kosong)'); return; }
       if (file.size > MAX_BYTES) { rejected.push(file.name + ' (lebih dari ' + CFG.MAX_FILE_MB + ' MB)'); return; }
       var dup = state.items.some(function (it) {
-        return it.name === file.name && it.size === file.size && it.lastModified === file.lastModified && it.status !== 'done';
+        return it.groupId === group.id && it.name === file.name && it.size === file.size && it.lastModified === file.lastModified && it.status !== 'done';
       });
       if (dup) return;
       var item = {
-        id: uuid(), blob: file, name: file.name || 'foto.jpg', mime: mime, size: file.size,
+        id: uuid(), groupId: group.id, addedAt: Date.now(), blob: file, name: file.name || 'foto.jpg', mime: mime, size: file.size,
         lastModified: file.lastModified, status: 'queued', stage: 'Menunggu', error: '', failedRuns: 0, reported: false
       };
       state.items.push(item);
-      db.put({ id: item.id, category: state.category, blob: file, name: item.name, mime: mime, size: item.size, lastModified: item.lastModified, addedAt: Date.now() });
+      persist(item);
       added++;
     });
     if (rejected.length) toast('Tidak ditambahkan: ' + rejected.join(', '), 'bad');
@@ -194,7 +323,8 @@
     bar.className = 'bar';
     li.appendChild(img); li.appendChild(rm); li.appendChild(status); li.appendChild(bar);
     elements[item.id] = li;
-    $('grid').appendChild(li);
+    var g = groupById(item.groupId) || state.groups[0];
+    g.el.querySelector('.g-grid').appendChild(li);
     return li;
   }
 
@@ -218,6 +348,7 @@
 
   function renderAll() {
     state.items.forEach(renderItem);
+    state.groups.forEach(renderGroup);
     var c = counts();
     var pending = c.queued + c.failed;
     $('queueCount').textContent = state.items.length
@@ -225,8 +356,8 @@
       : 'Belum ada foto';
     $('clearBtn').hidden = !state.items.length || state.running;
     var btn = $('uploadBtn');
-    btn.disabled = state.running || pending === 0 || !state.category;
-    $('categorySelect').disabled = state.running || !state.categories.length;
+    btn.disabled = state.running || pending === 0;
+    $('addGroupBtn').hidden = state.running || !state.categories.length;
     if (state.running) {
       btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Mengupload…';
     } else {
@@ -242,13 +373,20 @@
     var c = counts();
     if (state.running) {
       $('progressText').textContent = run.finished + ' / ' + run.total + ' selesai (' + pct + '%)';
-    } else if (state.items.length && !state.category) {
-      $('progressText').textContent = 'Pilih jenis laporan terlebih dahulu';
+    } else if (notReadyGroups().length) {
+      $('progressText').textContent = 'Lengkapi jenis laporan / nama cabang dulu';
     } else if (run.total) {
       $('progressText').textContent = c.failed ? c.failed + ' foto gagal' : 'Semua foto tersimpan';
     } else {
       $('progressText').textContent = state.items.length ? 'Siap di-upload' : 'Pilih foto terlebih dahulu';
     }
+  }
+
+  /** Kelompok yang punya foto belum terkirim tetapi jenis laporan / nama cabangnya belum lengkap. */
+  function notReadyGroups() {
+    return state.groups.filter(function (g) {
+      return !groupReady(g) && groupItems(g).some(function (it) { return it.status === 'queued' || it.status === 'failed'; });
+    });
   }
 
   function showResults() {
@@ -292,6 +430,7 @@
     state.user = res.user;
     window.DSS.user = res.user;
     state.categories = res.categories || [];
+    state.customBranch = res.customBranch || {};
     $('loginCard').hidden = true;
     $('errorCard').hidden = true;
     $('uploader').hidden = false;
@@ -303,50 +442,20 @@
   }
 
   function fillCategorySelect() {
-    var sel = $('categorySelect');
-    var fromUrl = new URLSearchParams(location.search).get('category');
-    var last = store.get('dss_last_category');
-    var wanted = state.category || fromUrl || last;
-    sel.innerHTML = '';
-    var placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = state.categories.length ? '— Pilih jenis laporan —' : 'Belum ada jenis laporan untuk akun ini';
-    sel.appendChild(placeholder);
-    // Dikelompokkan per jenis laporan utama. Nilai = jalur ("DCS/Area Produksi/Line 1").
-    var groups = {};
-    state.categories.forEach(function (path) {
-      var parts = path.split('/');
-      var o = document.createElement('option');
-      o.value = path;
-      if (parts.length === 1) { o.textContent = path; sel.appendChild(o); return; }
-      o.textContent = parts.slice(1).join(' › ');
-      if (!groups[parts[0]]) {
-        groups[parts[0]] = document.createElement('optgroup');
-        groups[parts[0]].label = parts[0];
-        sel.appendChild(groups[parts[0]]);
-      }
-      groups[parts[0]].appendChild(o);
-    });
-    if (state.categories.length === 1) wanted = state.categories[0];
-    state.category = state.categories.indexOf(wanted) >= 0 ? wanted : '';
-    sel.value = state.category;
+    var first = state.groups[0];
+    if (first && !first.target) {
+      var fromUrl = new URLSearchParams(location.search).get('category');
+      var last = store.get('dss_last_category');
+      first.target = state.categories.length === 1 ? state.categories[0] : (fromUrl || last || '');
+    }
+    state.groups.forEach(fillGroupSelect);
     $('categoryHint').textContent = state.categories.length ? '' : 'Hubungi superadmin untuk mendapatkan akses jenis laporan.';
-    document.title = (state.category ? displayCategory(state.category) + ' · ' : '') + 'DSS Photo Repository';
+    document.title = (first && first.target ? groupLabel(first) + ' · ' : '') + 'DSS Photo Repository';
     renderAll();
   }
 
   /** "DCS/Area Produksi/Line 1" → "DCS › Area Produksi › Line 1" */
   function displayCategory(path) { return String(path || '').split('/').join(' › '); }
-
-  function onCategoryChange() {
-    state.category = $('categorySelect').value;
-    store.set('dss_last_category', state.category);
-    $('categorySelect').parentNode.classList.remove('attention');
-    document.title = (state.category ? displayCategory(state.category) + ' · ' : '') + 'DSS Photo Repository';
-    // Foto yang belum terkirim diproses ulang agar jenis laporan di pita timestamp ikut berubah.
-    state.items.forEach(function (it) { if (it.status !== 'done') it.prepared = null; });
-    renderAll();
-  }
 
   /** Muat ulang profil & daftar jenis laporan dari server (dipakai saat buka halaman). */
   function refreshMe() {
@@ -389,7 +498,6 @@
       'Keluar');
     if (!ok) return;
     clearSession();
-    state.category = '';
     showLogin();
   }
 
@@ -397,12 +505,14 @@
     item.status = 'uploading';
     item.error = '';
     var last = null;
+    var g = groupById(item.groupId);
+    var custom = needsCustom(g) ? cleanCustom(g.custom) : '';
     // Tambah timestamp + kompres (sekali per foto; hasil dipakai ulang saat retry).
     if (!item.prepared) {
       item.stage = 'Menyiapkan…';
       renderAll();
       try {
-        item.prepared = await window.DSSPhoto.process(item.blob, { category: displayCategory(state.category), pic: state.user.name, lastModified: item.lastModified });
+        item.prepared = await window.DSSPhoto.process(item.blob, { category: groupLabel(g), pic: state.user.name, lastModified: item.lastModified });
       } catch (e) {
         item.prepared = { blob: item.blob, mime: item.mime, stamped: false };
       }
@@ -427,7 +537,7 @@
       item.stage = 'Mengirim…';
       renderAll();
       var res = await postJson({
-        action: 'upload', token: state.token, category: state.category, uploadId: item.id,
+        action: 'upload', token: state.token, category: g.target, customBranch: custom, uploadId: item.id,
         deviceId: state.deviceId, fileName: item.name, mimeType: payload.mime, size: payload.blob.size, data: data
       });
       data = null;
@@ -443,6 +553,7 @@
       last = res;
       if (res.code === 'INVALID_SESSION') { state.abort = 'session'; break; }
       if (res.code === 'NO_ACCESS') { state.abort = 'access'; break; }
+      if (res.code === 'INVALID_BRANCH') { g.el.classList.add('attention'); break; }
       if (!res.retryable) break;
     }
     item.status = 'failed';
@@ -452,7 +563,7 @@
     if (item.failedRuns >= REPORT_AFTER_FAILED_RUNS && !item.reported && last && !state.abort) {
       item.reported = true;
       postJson({
-        action: 'reportFailure', token: state.token, category: state.category, uploadId: item.id,
+        action: 'reportFailure', token: state.token, category: g.target, customBranch: custom, uploadId: item.id,
         deviceId: state.deviceId, fileName: item.name,
         attempts: item.failedRuns * (CFG.AUTO_RETRIES + 1), error: item.error
       });
@@ -465,10 +576,14 @@
       return onlyFailed ? it.status === 'failed' : (it.status === 'queued' || it.status === 'failed');
     });
     if (!targets.length) return;
-    if (!state.category) {
-      toast('Pilih jenis laporan terlebih dahulu.', 'bad');
-      $('categorySelect').parentNode.classList.add('attention');
-      $('categorySelect').focus();
+    var notReady = notReadyGroups();
+    if (notReady.length) {
+      notReady.forEach(function (g) { g.el.classList.add('attention'); });
+      var g0 = notReady[0];
+      toast(needsCustom(g0) ? 'Isi nama cabang (2–40 karakter: huruf, angka, spasi, - & ( ) . _).' : 'Pilih jenis laporan untuk setiap kelompok foto.', 'bad');
+      g0.el.scrollIntoView({ block: 'center' });
+      (needsCustom(g0) ? g0.el.querySelector('.g-custom') : g0.el.querySelector('.g-target')).focus();
+      renderAll();
       return;
     }
     if (!navigator.onLine) toast('Perangkat sedang offline. Upload tetap dicoba.', 'bad');
@@ -502,8 +617,7 @@
       return;
     }
     if (state.abort === 'access') {
-      toast('Jenis laporan "' + displayCategory(state.category) + '" tidak lagi tersedia untuk akun ini. Pilih jenis laporan lain lalu ulangi.', 'bad');
-      state.category = '';
+      toast('Ada jenis laporan yang tidak lagi tersedia untuk akun ini. Pilih jenis laporan lain lalu ulangi.', 'bad');
       await refreshMe();
       showResults();
       return;
@@ -517,8 +631,21 @@
     if (!mine.length) return;
     mine.sort(function (a, b) { return a.addedAt - b.addedAt; });
     mine.forEach(function (r) {
+      var gid = r.groupId || 'restored';
+      var g = groupById(gid);
+      if (!g) {
+        var empty = state.groups.length === 1 && !groupItems(state.groups[0]).length ? state.groups[0] : null;
+        if (empty) {
+          empty.id = gid; empty.target = r.category || empty.target; empty.custom = r.custom || '';
+          empty.el.querySelector('.g-custom').value = empty.custom;
+          g = empty;
+          if (state.user) fillGroupSelect(g);
+        } else {
+          g = addGroup(r.category, r.custom, gid);
+        }
+      }
       state.items.push({
-        id: r.id, blob: r.blob, name: r.name, mime: r.mime, size: r.size, lastModified: r.lastModified,
+        id: r.id, groupId: g.id, addedAt: r.addedAt, blob: r.blob, name: r.name, mime: r.mime, size: r.size, lastModified: r.lastModified,
         status: 'queued', stage: 'Menunggu', error: '', failedRuns: 0, reported: false
       });
     });
@@ -538,9 +665,12 @@
     state.deviceId = getDeviceId();
     $('loginForm').addEventListener('submit', doLogin);
     $('logoutBtn').addEventListener('click', doLogout);
-    $('categorySelect').addEventListener('change', onCategoryChange);
-    $('cameraInput').addEventListener('change', function (e) { addFiles(e.target.files); e.target.value = ''; });
-    $('galleryInput').addEventListener('change', function (e) { addFiles(e.target.files); e.target.value = ''; });
+    addGroup();
+    $('addGroupBtn').addEventListener('click', function () {
+      var g = addGroup();
+      renderAll();
+      g.el.scrollIntoView({ block: 'center' });
+    });
     $('uploadBtn').addEventListener('click', function () { startUpload(false); });
     $('retryBtn').addEventListener('click', function () { startUpload(true); });
     $('doneBtn').addEventListener('click', function () {
