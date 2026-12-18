@@ -78,8 +78,9 @@ body {
 .category-card select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
 .category-card .hint { margin-top: 8px; }
 .category-card .hint:empty { display: none; }
-.category-card.attention select, .category-card.attention .g-custom { border-color: var(--bad); }
-.category-card input.g-custom {
+.category-card.attention select, .category-card.attention .g-custom, .category-card.attention .g-sub { border-color: var(--bad); }
+.g-sub-wrap { margin-top: 12px; }
+.category-card input.g-custom, .category-card input.g-sub {
   width: 100%; min-height: 48px; padding: 10px 12px; box-sizing: border-box;
   font: inherit; font-size: 16px; border: 1px solid var(--border); border-radius: 10px;
 }

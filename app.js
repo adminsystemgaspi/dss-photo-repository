@@ -29,8 +29,8 @@
     token: null,
     user: null,          // { username, name, role }
     categories: [],      // jalur jenis laporan yang boleh dipilih akun ini
-    customBranch: {},    // { jenis utama: [saran nama cabang] } untuk jenis yang cabangnya diketik petugas
-    groups: [],          // kelompok foto: { id, target, custom, el }
+    customBranch: {},    // { jenis utama: { levels, label2, label3, l2: [saran], l3: [saran] } } — bagian diketik petugas
+    groups: [],          // kelompok foto: { id, target, custom, sub, el }
     deviceId: null,
     items: [],
     running: false,
@@ -98,23 +98,37 @@
     $('instruction').hidden = true;
   }
 
-  // ---------- kelompok foto (satu kelompok = satu jenis laporan/cabang) ----------
+  // ---------- kelompok foto (satu kelompok = satu jenis laporan/bagian) ----------
   var NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 &()._-]{1,39}$/;
 
   function groupById(id) { return state.groups.filter(function (g) { return g.id === id; })[0]; }
-  function needsCustom(g) { return !!g.target && Object.prototype.hasOwnProperty.call(state.customBranch, g.target); }
-  function cleanCustom(text) { return String(text || '').trim().replace(/\s+/g, ' '); }
-  function groupReady(g) {
-    return !!g.target && state.categories.indexOf(g.target) >= 0 && (!needsCustom(g) || NAME_RE.test(cleanCustom(g.custom)));
+  /** Info pengetikan untuk jenis terpilih: { levels: 1|2, label2, label3, l2, l3 } atau null (pilih dari daftar). */
+  function typedInfo(g) {
+    return g.target && Object.prototype.hasOwnProperty.call(state.customBranch, g.target) ? state.customBranch[g.target] : null;
   }
-  /** Label lengkap untuk pita timestamp & pesan: "Logistic Report › B 1234 XY" */
+  function needsCustom(g) { return !!typedInfo(g); }
+  function needsSub(g) { var t = typedInfo(g); return !!t && t.levels === 2; }
+  function cleanCustom(text) { return String(text || '').trim().replace(/\s+/g, ' '); }
+  /** Kolom ketikan pertama yang belum benar ('custom' / 'sub'), atau '' bila sudah lengkap. */
+  function missingTyped(g) {
+    if (needsCustom(g) && !NAME_RE.test(cleanCustom(g.custom))) return 'custom';
+    if (needsSub(g) && !NAME_RE.test(cleanCustom(g.sub))) return 'sub';
+    return '';
+  }
+  function groupReady(g) {
+    return !!g.target && state.categories.indexOf(g.target) >= 0 && !missingTyped(g);
+  }
+  /** Label lengkap untuk pita timestamp & pesan: "Logistic Report › B 1234 XY › Toko Maju" */
   function groupLabel(g) {
-    return displayCategory(g.target) + (needsCustom(g) && cleanCustom(g.custom) ? ' › ' + cleanCustom(g.custom) : '');
+    var label = displayCategory(g.target);
+    if (needsCustom(g) && cleanCustom(g.custom)) label += ' › ' + cleanCustom(g.custom);
+    if (needsSub(g) && cleanCustom(g.sub)) label += ' › ' + cleanCustom(g.sub);
+    return label;
   }
   function groupItems(g) { return state.items.filter(function (it) { return it.groupId === g.id; }); }
 
-  function addGroup(target, custom, id) {
-    var g = { id: id || uuid(), target: target || '', custom: custom || '' };
+  function addGroup(target, custom, id, sub) {
+    var g = { id: id || uuid(), target: target || '', custom: custom || '', sub: sub || '' };
     var el = document.importNode($('groupTpl').content, true).firstElementChild;
     g.el = el;
     var n = state.groups.length;
@@ -134,6 +148,14 @@
     el.querySelector('.g-label').setAttribute('for', sel.id);
     el.querySelector('.g-custom-label').setAttribute('for', input.id);
     input.value = g.custom;
+    var subInput = el.querySelector('.g-sub');
+    el.querySelector('.g-sugg3').id = listId + '-3';
+    subInput.setAttribute('list', listId + '-3');
+    subInput.id = 'sub-' + g.id;
+    el.querySelector('.g-sub-label').setAttribute('for', subInput.id);
+    subInput.value = g.sub;
+    subInput.addEventListener('input', function () { g.sub = subInput.value; onGroupChange(g); });
+    subInput.addEventListener('blur', function () { subInput.value = g.sub = cleanCustom(subInput.value); });
     sel.addEventListener('change', function () {
       g.target = sel.value;
       if (state.groups[0] === g) store.set('dss_last_category', g.target);
@@ -185,7 +207,8 @@
       var parts = path.split('/');
       var o = document.createElement('option');
       o.value = path;
-      if (parts.length === 1) { o.textContent = path + (state.customBranch[path] ? ' (ketik nama cabang)' : ''); sel.appendChild(o); return; }
+      if (parts.length === 1) { var t = state.customBranch[path];
+        o.textContent = path + (t ? ' (ketik ' + t.label2 + (t.levels === 2 ? ' & ' + t.label3 : '') + ')' : ''); sel.appendChild(o); return; }
       o.textContent = parts.slice(1).join(' › ');
       if (!optgroups[parts[0]]) {
         optgroups[parts[0]] = document.createElement('optgroup');
@@ -199,22 +222,33 @@
     renderGroup(g);
   }
 
+  function fillDatalist(dl, names) {
+    if (dl._names === names) return;
+    dl._names = names;
+    dl.innerHTML = '';
+    (names || []).forEach(function (name) {
+      var o = document.createElement('option'); o.value = name; dl.appendChild(o);
+    });
+  }
+
   function renderGroup(g) {
     var el = g.el;
-    var custom = needsCustom(g);
-    el.querySelector('.g-custom-wrap').hidden = !custom;
-    if (custom) {
-      el.querySelector('.g-custom-label').textContent = 'Nama cabang ' + g.target;
-      var dl = el.querySelector('.g-sugg');
-      dl.innerHTML = '';
-      (state.customBranch[g.target] || []).forEach(function (name) {
-        var o = document.createElement('option'); o.value = name; dl.appendChild(o);
-      });
+    var info = typedInfo(g);
+    el.querySelector('.g-custom-wrap').hidden = !info;
+    el.querySelector('.g-sub-wrap').hidden = !info || info.levels !== 2;
+    if (info) {
+      el.querySelector('.g-custom-label').textContent = info.label2;
+      el.querySelector('.g-custom').placeholder = 'Ketik ' + info.label2;
+      el.querySelector('.g-sub-label').textContent = info.label3;
+      el.querySelector('.g-sub').placeholder = 'Ketik ' + info.label3;
+      fillDatalist(el.querySelector('.g-sugg'), info.l2);
+      fillDatalist(el.querySelector('.g-sugg3'), info.l3);
     }
     el.querySelector('.g-label').textContent = state.groups.length > 1 ? 'Kelompok ' + (state.groups.indexOf(g) + 1) + ' · Jenis laporan' : 'Jenis laporan';
     el.querySelector('.g-remove').hidden = state.groups.length < 2 || state.running;
     el.querySelector('.g-target').disabled = state.running || !state.categories.length;
     el.querySelector('.g-custom').disabled = state.running;
+    el.querySelector('.g-sub').disabled = state.running;
     var items = groupItems(g);
     var done = items.filter(function (it) { return it.status === 'done'; }).length;
     el.querySelector('.g-count').textContent = items.length ? items.length + ' foto' + (done ? ' · ' + done + ' tersimpan' : '') : '';
@@ -222,7 +256,7 @@
 
   function persist(item) {
     var g = groupById(item.groupId) || {};
-    db.put({ id: item.id, groupId: item.groupId, category: g.target || '', custom: g.custom || '', blob: item.blob,
+    db.put({ id: item.id, groupId: item.groupId, category: g.target || '', custom: g.custom || '', sub: g.sub || '', blob: item.blob,
       name: item.name, mime: item.mime, size: item.size, lastModified: item.lastModified, addedAt: item.addedAt });
   }
 
@@ -374,7 +408,7 @@
     if (state.running) {
       $('progressText').textContent = run.finished + ' / ' + run.total + ' selesai (' + pct + '%)';
     } else if (notReadyGroups().length) {
-      $('progressText').textContent = 'Lengkapi jenis laporan / nama cabang dulu';
+      $('progressText').textContent = 'Lengkapi isian di kelompok yang ditandai merah';
     } else if (run.total) {
       $('progressText').textContent = c.failed ? c.failed + ' foto gagal' : 'Semua foto tersimpan';
     } else {
@@ -382,7 +416,7 @@
     }
   }
 
-  /** Kelompok yang punya foto belum terkirim tetapi jenis laporan / nama cabangnya belum lengkap. */
+  /** Kelompok yang punya foto belum terkirim tetapi jenis laporan / nama bagiannya belum lengkap. */
   function notReadyGroups() {
     return state.groups.filter(function (g) {
       return !groupReady(g) && groupItems(g).some(function (it) { return it.status === 'queued' || it.status === 'failed'; });
@@ -507,6 +541,7 @@
     var last = null;
     var g = groupById(item.groupId);
     var custom = needsCustom(g) ? cleanCustom(g.custom) : '';
+    var customSub = needsSub(g) ? cleanCustom(g.sub) : '';
     // Tambah timestamp + kompres (sekali per foto; hasil dipakai ulang saat retry).
     if (!item.prepared) {
       item.stage = 'Menyiapkan…';
@@ -537,7 +572,7 @@
       item.stage = 'Mengirim…';
       renderAll();
       var res = await postJson({
-        action: 'upload', token: state.token, category: g.target, customBranch: custom, uploadId: item.id,
+        action: 'upload', token: state.token, category: g.target, customBranch: custom, customSub: customSub, uploadId: item.id,
         deviceId: state.deviceId, fileName: item.name, mimeType: payload.mime, size: payload.blob.size, data: data
       });
       data = null;
@@ -563,7 +598,7 @@
     if (item.failedRuns >= REPORT_AFTER_FAILED_RUNS && !item.reported && last && !state.abort) {
       item.reported = true;
       postJson({
-        action: 'reportFailure', token: state.token, category: g.target, customBranch: custom, uploadId: item.id,
+        action: 'reportFailure', token: state.token, category: g.target, customBranch: custom, customSub: customSub, uploadId: item.id,
         deviceId: state.deviceId, fileName: item.name,
         attempts: item.failedRuns * (CFG.AUTO_RETRIES + 1), error: item.error
       });
@@ -580,9 +615,11 @@
     if (notReady.length) {
       notReady.forEach(function (g) { g.el.classList.add('attention'); });
       var g0 = notReady[0];
-      toast(needsCustom(g0) ? 'Isi nama cabang (2–40 karakter: huruf, angka, spasi, - & ( ) . _).' : 'Pilih jenis laporan untuk setiap kelompok foto.', 'bad');
+      var miss = g0.target ? missingTyped(g0) : '';
+      var info = typedInfo(g0);
+      toast(miss ? 'Isi ' + (miss === 'sub' ? info.label3 : info.label2) + ' (2–40 karakter: huruf, angka, spasi, - & ( ) . _).' : 'Pilih jenis laporan untuk setiap kelompok foto.', 'bad');
       g0.el.scrollIntoView({ block: 'center' });
-      (needsCustom(g0) ? g0.el.querySelector('.g-custom') : g0.el.querySelector('.g-target')).focus();
+      g0.el.querySelector(miss === 'sub' ? '.g-sub' : (miss ? '.g-custom' : '.g-target')).focus();
       renderAll();
       return;
     }
@@ -636,12 +673,13 @@
       if (!g) {
         var empty = state.groups.length === 1 && !groupItems(state.groups[0]).length ? state.groups[0] : null;
         if (empty) {
-          empty.id = gid; empty.target = r.category || empty.target; empty.custom = r.custom || '';
+          empty.id = gid; empty.target = r.category || empty.target; empty.custom = r.custom || ''; empty.sub = r.sub || '';
           empty.el.querySelector('.g-custom').value = empty.custom;
+          empty.el.querySelector('.g-sub').value = empty.sub;
           g = empty;
           if (state.user) fillGroupSelect(g);
         } else {
-          g = addGroup(r.category, r.custom, gid);
+          g = addGroup(r.category, r.custom, gid, r.sub);
         }
       }
       state.items.push({
@@ -652,6 +690,23 @@
     $('restoredNotice').textContent = mine.length + ' foto dari sesi sebelumnya belum ter-upload dan sudah dipulihkan ke antrean. Pastikan jenis laporannya benar, lalu tekan Upload.';
     $('restoredNotice').hidden = false;
     renderAll();
+  }
+
+  /** "Selesai & bersihkan": kembali ke tampilan awal — satu kelompok kosong, tanpa foto & tanpa hasil. */
+  function resetToStart() {
+    if (state.running) return;
+    var keepTarget = state.groups[0] ? state.groups[0].target : '';
+    state.items.slice().forEach(removeItem);
+    state.groups.forEach(function (g) { g.el.remove(); });
+    state.groups = [];
+    var g = addGroup(keepTarget);
+    if (state.user) fillGroupSelect(g);
+    state.run = { total: 0, finished: 0 };
+    $('resultCard').hidden = true;
+    $('restoredNotice').hidden = true;
+    $('toasts').innerHTML = '';
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   // ---------- init ----------
@@ -673,13 +728,7 @@
     });
     $('uploadBtn').addEventListener('click', function () { startUpload(false); });
     $('retryBtn').addEventListener('click', function () { startUpload(true); });
-    $('doneBtn').addEventListener('click', function () {
-      state.items.filter(function (it) { return it.status === 'done'; }).forEach(removeItem);
-      state.run = { total: 0, finished: 0 };
-      $('resultCard').hidden = true;
-      $('restoredNotice').hidden = true;
-      renderAll();
-    });
+    $('doneBtn').addEventListener('click', resetToStart);
     $('clearBtn').addEventListener('click', async function () {
       var c = counts();
       if (c.queued + c.failed > 0) {

@@ -58,7 +58,7 @@
 
       <div id="tab-categories" hidden>
         <div class="section-head">
-          <p class="hint">Menambah jenis laporan atau cabang otomatis membuat foldernya di Google Drive. Petugas hanya bisa upload ke cabang paling ujung (berlabel "Bisa dipilih petugas"). Maksimal 3 tingkat: jenis › cabang › sub-cabang.</p>
+          <p class="hint">Menambah jenis laporan otomatis membuat foldernya di Google Drive. Bagian dan sub-bagian dibuat foldernya saat foto pertama masuk. Petugas hanya bisa memilih yang berlabel "Bisa dipilih petugas". Maksimal 3 tingkat: jenis › bagian › sub-bagian. Atur cara pengisian bagian lewat tombol <b>Ubah</b> pada jenis laporan.</p>
           <button type="button" class="btn btn-primary btn-sm" id="addCategoryBtn">+ Tambah jenis laporan</button>
         </div>
         <ul class="rows" id="categoryList"></ul>
@@ -138,19 +138,26 @@
       <label><span id="cNameLabel">Nama jenis laporan (juga nama folder di Drive)</span>
         <input type="text" id="cName" maxlength="40" required>
       </label>
-      <label class="check"><input type="checkbox" id="cActive" checked> Aktif (bisa dipilih petugas)</label>
+      <label class="check"><input type="checkbox" id="cActive" checked> Aktif (muncul di pilihan petugas)</label>
       <div id="cSettings">
         <fieldset class="access">
-          <legend>Cabang diisi oleh</legend>
-          <label class="check"><input type="radio" name="cFillBy" value="superadmin" checked> Superadmin — petugas memilih dari daftar cabang</label>
-          <label class="check"><input type="radio" name="cFillBy" value="petugas"> Petugas — mengetik sendiri nama cabang saat upload</label>
+          <legend>Siapa yang mengisi nama bagian?</legend>
+          <label class="check"><input type="radio" name="cFillBy" value="superadmin" checked> Superadmin — petugas tinggal memilih dari daftar</label>
+          <label class="check"><input type="radio" name="cFillBy" value="petugas"> Petugas mengetik 1 nama</label>
+          <label class="check"><input type="radio" name="cFillBy" value="petugas2"> Petugas mengetik 2 nama (bagian lalu sub-bagian)</label>
+        </fieldset>
+        <fieldset class="access" id="cLabels">
+          <legend>Sebutan yang dilihat petugas (boleh dikosongkan)</legend>
+          <label><span>Nama 1</span><input type="text" id="cLabel2" maxlength="30" placeholder="Bagian — mis. No. Polisi, Area"></label>
+          <label id="cLabel3Wrap"><span>Nama 2</span><input type="text" id="cLabel3" maxlength="30" placeholder="Sub-bagian — mis. Nama Toko, Mesin"></label>
         </fieldset>
         <fieldset class="access">
-          <legend>Cabang disimpan sebagai</legend>
-          <label class="check"><input type="radio" name="cStoreAs" value="folder" checked> Folder — Jenis › Tanggal › Jam › <b>Cabang</b> › foto</label>
-          <label class="check"><input type="radio" name="cStoreAs" value="file"> Langsung file — Jenis › Tanggal › Jam › foto (cabang hanya di nama file)</label>
+          <legend>Jadikan bagian sebagai folder?</legend>
+          <label class="check"><input type="radio" name="cStoreAs" value="folder" checked> Ya, buat folder sendiri</label>
+          <label class="check"><input type="radio" name="cStoreAs" value="file"> Tidak, cukup di nama file</label>
         </fieldset>
-        <p class="hint">Sub-cabang (tingkat 3) selalu hanya tercantum di nama file. Perubahan berlaku untuk foto berikutnya; foto lama tidak dipindah.</p>
+        <p class="hint example" id="cExample"></p>
+        <p class="hint">Hanya berlaku untuk foto baru. Foto lama tidak dipindah.</p>
       </div>
       <p class="form-error" id="categoryFormError" role="alert"></p>
       <div class="modal-actions">

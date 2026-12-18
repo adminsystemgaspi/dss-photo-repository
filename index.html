@@ -47,14 +47,14 @@
     </section>
 
     <section id="uploader" hidden>
-      <p class="hint intro" id="instruction">Pilih jenis laporan, ambil atau pilih foto, lalu tekan <strong>Upload</strong>. Ada beberapa cabang? Tekan <strong>+ Tambah kelompok</strong> — semua kelompok terkirim sekaligus. Waktu foto, jenis laporan, dan nama Anda ditambahkan otomatis di bagian bawah foto.</p>
+      <p class="hint intro" id="instruction">Pilih jenis laporan, ambil atau pilih foto, lalu tekan <strong>Upload</strong>. Ada beberapa bagian? Tekan <strong>+ Tambah kelompok</strong> — semua kelompok terkirim sekaligus. Waktu foto, jenis laporan, dan nama Anda ditambahkan otomatis di bagian bawah foto.</p>
       <p class="hint" id="categoryHint"></p>
 
       <div class="notice" id="restoredNotice" hidden></div>
 
       <div id="groups"></div>
 
-      <button type="button" class="btn btn-ghost add-group" id="addGroupBtn">+ Tambah kelompok (cabang lain)</button>
+      <button type="button" class="btn btn-ghost add-group" id="addGroupBtn">+ Tambah kelompok (bagian lain)</button>
 
       <div class="queue-header">
         <span id="queueCount">Belum ada foto</span>
@@ -69,10 +69,15 @@
           </div>
           <select class="g-target"></select>
           <div class="g-custom-wrap" hidden>
-            <label class="label g-custom-label">Nama cabang</label>
-            <input type="text" class="g-custom" maxlength="40" autocomplete="off" placeholder="Ketik nama cabang">
+            <label class="label g-custom-label">Bagian</label>
+            <input type="text" class="g-custom" maxlength="40" autocomplete="off">
             <datalist class="g-sugg"></datalist>
-            <p class="hint">Pilih dari saran bila sudah pernah dipakai, agar nama folder tidak berbeda-beda.</p>
+            <div class="g-sub-wrap" hidden>
+              <label class="label g-sub-label">Sub-bagian</label>
+              <input type="text" class="g-sub" maxlength="40" autocomplete="off">
+              <datalist class="g-sugg3"></datalist>
+            </div>
+            <p class="hint">Bila nama sudah pernah dipakai, pilih dari saran yang muncul supaya penulisannya sama.</p>
           </div>
           <div class="pick-buttons">
             <label class="btn btn-primary">
