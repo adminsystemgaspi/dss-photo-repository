@@ -232,3 +232,8 @@ a.row-sub { color: var(--primary); }
 .account-menu #logoutBtn { color: var(--bad); }
 .modal-box .form-error { color: var(--bad); margin: 0; }
 .modal-box .notice { color: var(--text); margin: 0; }
+
+/* ---------- jenis laporan bercabang ---------- */
+.rows .row.depth-2 { margin-left: 24px; }
+.rows .row.depth-3 { margin-left: 48px; }
+@media (max-width: 520px) { .rows .row.depth-2 { margin-left: 12px; } .rows .row.depth-3 { margin-left: 24px; } }

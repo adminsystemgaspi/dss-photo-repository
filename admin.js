@@ -9,7 +9,7 @@
   var $ = window.DSS.$;
   var api = window.DSS.api;
   var toast = window.DSS.toast;
-  var state = { token: null, user: null, users: [], categories: [], editingUser: null, editingCategory: null };
+  var state = { token: null, user: null, users: [], categories: [], editingUser: null, editingCategory: null, categoryParent: null, maxDepth: 3 };
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -103,7 +103,7 @@
   function accessText(u) {
     if (u.role === 'superadmin' || u.access === '*') return 'Semua jenis laporan';
     var codes = u.access.split(',');
-    var names = state.categories.filter(function (c) { return codes.indexOf(c.code) >= 0; })
+    var names = state.categories.filter(function (c) { return c.depth === 1 && codes.indexOf(c.code) >= 0; })
       .map(function (c) { return c.name + (c.active ? '' : ' (nonaktif)'); });
     return names.join(', ') || '—';
   }
@@ -160,7 +160,7 @@
     var codes = all ? [] : u.access.split(',');
     var box = $('fCategoryChecks');
     box.innerHTML = '';
-    state.categories.forEach(function (c) {
+    state.categories.filter(function (c) { return c.depth === 1; }).forEach(function (c) {
       var label = el('label', 'check');
       var cb = el('input');
       cb.type = 'checkbox';
@@ -227,6 +227,7 @@
     var res = await admin('listCategories');
     if (!res.ok) { $('categoryList').innerHTML = ''; toast(res.message, 'bad'); return; }
     state.categories = res.categories;
+    state.maxDepth = res.maxDepth || 3;
     renderCategories();
   }
 
@@ -234,13 +235,17 @@
     var list = $('categoryList');
     list.innerHTML = '';
     if (!state.categories.length) list.appendChild(el('li', 'row muted', 'Belum ada jenis laporan.'));
+    // Daftar sudah terurut per jalur, jadi cabang tampil tepat di bawah induknya (menjorok).
     state.categories.forEach(function (c) {
-      var li = el('li', 'row');
+      var li = el('li', 'row depth-' + c.depth);
       var main = el('div', 'row-main');
-      main.appendChild(el('div', 'row-title', c.name));
+      main.appendChild(el('div', 'row-title', (c.depth > 1 ? '↳ ' : '') + c.name));
+      if (c.depth > 1) main.appendChild(el('div', 'row-sub', c.path.split('/').join(' › ')));
       var badges = el('div', 'badges');
-      badges.appendChild(el('span', 'badge', 'Kode ' + c.code));
-      badges.appendChild(el('span', 'badge ' + (c.active ? 'badge-ok' : 'badge-off'), c.active ? 'Aktif' : 'Nonaktif'));
+      badges.appendChild(el('span', 'badge', c.depth === 1 ? 'Jenis laporan' : (c.depth === 2 ? 'Cabang' : 'Sub-cabang')));
+      badges.appendChild(el('span', 'badge ' + (c.active ? 'badge-ok' : 'badge-off'),
+        c.active ? 'Aktif' : (c.ownActive ? 'Nonaktif (induk nonaktif)' : 'Nonaktif')));
+      if (c.active && c.leaf) badges.appendChild(el('span', 'badge badge-strong', 'Bisa dipilih petugas'));
       main.appendChild(badges);
       var link = el('a', 'row-sub', 'Buka folder di Google Drive');
       link.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(c.folderId);
@@ -249,9 +254,15 @@
       main.appendChild(link);
       li.appendChild(main);
       var actions = el('div', 'row-actions');
+      if (c.depth < state.maxDepth) {
+        var addSub = el('button', 'btn btn-ghost btn-sm', '+ Cabang');
+        addSub.type = 'button';
+        addSub.onclick = function () { openCategoryForm(null, c); };
+        actions.appendChild(addSub);
+      }
       var edit = el('button', 'btn btn-ghost btn-sm', 'Ubah');
       edit.type = 'button';
-      edit.onclick = function () { openCategoryForm(c); };
+      edit.onclick = function () { openCategoryForm(c, null); };
       var del = el('button', 'btn btn-ghost btn-sm danger', 'Hapus');
       del.type = 'button';
       del.onclick = function () { deleteCategory(c); };
@@ -262,11 +273,15 @@
     });
   }
 
-  function openCategoryForm(c) {
+  /** c = jenis/cabang yang diubah; parent = induk untuk cabang baru (null = jenis laporan utama). */
+  function openCategoryForm(c, parent) {
     state.editingCategory = c || null;
-    $('categoryFormTitle').textContent = c ? 'Ubah jenis laporan' : 'Tambah jenis laporan';
+    state.categoryParent = parent || null;
+    $('categoryFormTitle').textContent = c ? 'Ubah ' + c.path.split('/').join(' › ')
+      : (parent ? 'Tambah cabang di ' + parent.path.split('/').join(' › ') : 'Tambah jenis laporan');
+    $('cNameLabel').textContent = parent || (c && c.depth > 1) ? 'Nama cabang (juga nama folder di Drive)' : 'Nama jenis laporan (juga nama folder di Drive)';
     $('cName').value = c ? c.name : '';
-    $('cActive').checked = c ? c.active : true;
+    $('cActive').checked = c ? c.ownActive : true;
     $('categoryFormError').textContent = '';
     $('categoryModal').hidden = false;
     $('cName').focus();
@@ -274,8 +289,9 @@
 
   async function saveCategory(ev) {
     ev.preventDefault();
-    var c = state.editingCategory;
-    var data = { name: $('cName').value.trim(), active: $('cActive').checked, originalName: c ? c.name : undefined };
+    var c = state.editingCategory, parent = state.categoryParent;
+    var data = { name: $('cName').value.trim(), active: $('cActive').checked,
+      originalPath: c ? c.path : undefined, parentPath: parent ? parent.path : undefined };
     busy($('categorySave'), true, c ? 'Menyimpan…' : 'Membuat folder…');
     var res = await admin('saveCategory', data);
     busy($('categorySave'), false);
@@ -283,14 +299,15 @@
     $('categoryModal').hidden = true;
     state.categories = res.categories;
     renderCategories();
-    toast(c ? 'Jenis laporan disimpan.' : 'Jenis laporan "' + data.name + '" dibuat beserta foldernya di Drive.', 'ok');
+    toast(c ? 'Perubahan disimpan.' : '"' + data.name + '" dibuat beserta foldernya di Drive.', 'ok');
   }
 
   async function deleteCategory(c) {
-    var ok = await window.DSS.confirm('Hapus jenis laporan "' + c.name + '"?',
-      'Jika foldernya masih kosong, jenis laporan dan foldernya dihapus. Jika sudah ada foto, jenis laporan hanya dinonaktifkan agar foto tetap aman.', 'Hapus');
+    var ok = await window.DSS.confirm('Hapus "' + c.path.split('/').join(' › ') + '"?',
+      'Cabang di dalamnya ikut terhapus. Jika foldernya masih kosong, semuanya dihapus beserta folder Drive-nya. ' +
+      'Jika sudah ada foto, hanya dinonaktifkan agar foto tetap aman.', 'Hapus');
     if (!ok) return;
-    var res = await admin('deleteCategory', { name: c.name });
+    var res = await admin('deleteCategory', { path: c.path });
     if (!res.ok) { toast(res.message, 'bad'); return; }
     state.categories = res.categories;
     renderCategories();
@@ -310,7 +327,10 @@
     var current = sel.value;
     sel.innerHTML = '';
     sel.appendChild(new Option('Semua jenis laporan', '*'));
-    state.categories.forEach(function (c) { sel.appendChild(new Option(c.name + (c.active ? '' : ' (nonaktif)'), c.name)); });
+    state.categories.forEach(function (c) {
+      var indent = c.depth > 1 ? new Array(c.depth).join('\u00a0\u00a0\u00a0') + '↳ ' : '';
+      sel.appendChild(new Option(indent + c.name + (c.active ? '' : ' (nonaktif)'), c.path));
+    });
     sel.value = current || '*';
     if (!$('dTo').value) {
       var d = new Date();
@@ -339,7 +359,7 @@
     if (!res.ok) { $('deleteError').textContent = res.message; resetPreview(); return; }
     lastPreview = f;
     f.total = res.deletable;
-    var label = (f.category === '*' ? 'semua jenis laporan' : f.category) + ', ' + fmtDate(f.from) + ' s.d. ' + fmtDate(f.to);
+    var label = (f.category === '*' ? 'semua jenis laporan' : f.category.split('/').join(' › ')) + ', ' + fmtDate(f.from) + ' s.d. ' + fmtDate(f.to);
     $('dSummary').textContent = 'Ditemukan ' + res.matched + ' foto (' + label + ').';
     var list = $('dByStatus');
     list.innerHTML = '';
@@ -409,7 +429,7 @@
     $('userCancel').onclick = function () { window.DSS.hidePasswords($('userForm')); $('userModal').hidden = true; };
     $('userForm').addEventListener('submit', saveUser);
     $('fRole').addEventListener('change', syncAccessVisibility);
-    $('addCategoryBtn').onclick = function () { openCategoryForm(null); };
+    $('addCategoryBtn').onclick = function () { openCategoryForm(null, null); };
     $('categoryCancel').onclick = function () { $('categoryModal').hidden = true; };
     $('categoryForm').addEventListener('submit', saveCategory);
     $('deleteForm').addEventListener('submit', previewDelete);

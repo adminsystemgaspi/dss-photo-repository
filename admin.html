@@ -58,7 +58,7 @@
 
       <div id="tab-categories" hidden>
         <div class="section-head">
-          <p class="hint">Menambah jenis laporan otomatis membuat foldernya di Google Drive.</p>
+          <p class="hint">Menambah jenis laporan atau cabang otomatis membuat foldernya di Google Drive. Petugas hanya bisa upload ke cabang paling ujung (berlabel "Bisa dipilih petugas"). Maksimal 3 tingkat: jenis › cabang › sub-cabang.</p>
           <button type="button" class="btn btn-primary btn-sm" id="addCategoryBtn">+ Tambah jenis laporan</button>
         </div>
         <ul class="rows" id="categoryList"></ul>
@@ -135,7 +135,7 @@
   <div class="modal" id="categoryModal" hidden>
     <form class="modal-box form" id="categoryForm" role="dialog" aria-modal="true" aria-labelledby="categoryFormTitle">
       <h3 id="categoryFormTitle">Tambah jenis laporan</h3>
-      <label>Nama jenis laporan (juga nama folder di Drive)
+      <label><span id="cNameLabel">Nama jenis laporan (juga nama folder di Drive)</span>
         <input type="text" id="cName" maxlength="40" required>
       </label>
       <label class="check"><input type="checkbox" id="cActive" checked> Aktif (bisa dipilih petugas)</label>

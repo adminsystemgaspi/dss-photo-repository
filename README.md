@@ -27,6 +27,9 @@ Semua kolom password punya tombol mata untuk melihat isinya. Menu akun (klik nam
 **Ganti password** (password lama → password baru; atau kode OTP ke email bila lupa password lama) dan **Keluar**. Lupa password: tautan **"Lupa password?"** di form
 login → kode OTP dikirim ke email akun (diisi superadmin) → masukkan kode + password baru.
 
+Jenis laporan bisa bercabang (diatur superadmin, maks. 3 tingkat). Dropdown dikelompokkan per jenis laporan dan
+hanya berisi cabang paling ujung, misalnya grup **DCS** → "Area Produksi › Line 1".
+
 Petugas login sekali (sesi 12 jam), lalu memilih jenis laporan dari dropdown yang hanya berisi jenis laporan yang
 diizinkan untuk akunnya. Link QR lama (`?category=…`) tetap berfungsi. Semua pemeriksaan akses dilakukan di backend.
 

@@ -312,24 +312,37 @@
     placeholder.value = '';
     placeholder.textContent = state.categories.length ? '— Pilih jenis laporan —' : 'Belum ada jenis laporan untuk akun ini';
     sel.appendChild(placeholder);
-    state.categories.forEach(function (n) {
+    // Dikelompokkan per jenis laporan utama. Nilai = jalur ("DCS/Area Produksi/Line 1").
+    var groups = {};
+    state.categories.forEach(function (path) {
+      var parts = path.split('/');
       var o = document.createElement('option');
-      o.value = n; o.textContent = n;
-      sel.appendChild(o);
+      o.value = path;
+      if (parts.length === 1) { o.textContent = path; sel.appendChild(o); return; }
+      o.textContent = parts.slice(1).join(' › ');
+      if (!groups[parts[0]]) {
+        groups[parts[0]] = document.createElement('optgroup');
+        groups[parts[0]].label = parts[0];
+        sel.appendChild(groups[parts[0]]);
+      }
+      groups[parts[0]].appendChild(o);
     });
     if (state.categories.length === 1) wanted = state.categories[0];
     state.category = state.categories.indexOf(wanted) >= 0 ? wanted : '';
     sel.value = state.category;
     $('categoryHint').textContent = state.categories.length ? '' : 'Hubungi superadmin untuk mendapatkan akses jenis laporan.';
-    document.title = (state.category ? state.category + ' · ' : '') + 'DSS Photo Repository';
+    document.title = (state.category ? displayCategory(state.category) + ' · ' : '') + 'DSS Photo Repository';
     renderAll();
   }
+
+  /** "DCS/Area Produksi/Line 1" → "DCS › Area Produksi › Line 1" */
+  function displayCategory(path) { return String(path || '').split('/').join(' › '); }
 
   function onCategoryChange() {
     state.category = $('categorySelect').value;
     store.set('dss_last_category', state.category);
     $('categorySelect').parentNode.classList.remove('attention');
-    document.title = (state.category ? state.category + ' · ' : '') + 'DSS Photo Repository';
+    document.title = (state.category ? displayCategory(state.category) + ' · ' : '') + 'DSS Photo Repository';
     // Foto yang belum terkirim diproses ulang agar jenis laporan di pita timestamp ikut berubah.
     state.items.forEach(function (it) { if (it.status !== 'done') it.prepared = null; });
     renderAll();
@@ -389,7 +402,7 @@
       item.stage = 'Menyiapkan…';
       renderAll();
       try {
-        item.prepared = await window.DSSPhoto.process(item.blob, { category: state.category, pic: state.user.name, lastModified: item.lastModified });
+        item.prepared = await window.DSSPhoto.process(item.blob, { category: displayCategory(state.category), pic: state.user.name, lastModified: item.lastModified });
       } catch (e) {
         item.prepared = { blob: item.blob, mime: item.mime, stamped: false };
       }
@@ -489,7 +502,7 @@
       return;
     }
     if (state.abort === 'access') {
-      toast('Jenis laporan "' + state.category + '" tidak lagi tersedia untuk akun ini. Pilih jenis laporan lain lalu ulangi.', 'bad');
+      toast('Jenis laporan "' + displayCategory(state.category) + '" tidak lagi tersedia untuk akun ini. Pilih jenis laporan lain lalu ulangi.', 'bad');
       state.category = '';
       await refreshMe();
       showResults();
